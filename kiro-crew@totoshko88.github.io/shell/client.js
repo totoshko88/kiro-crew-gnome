@@ -93,13 +93,11 @@ export class GatewayClient {
      * old credential can't shadow the new query token on the next exchange.
      */
     clearSession() {
-        for (const cookie of this._cookies.all_cookies())
-            this._cookies.delete_cookie(cookie);
+        for (const cookie of this._cookies.all_cookies()) this._cookies.delete_cookie(cookie);
     }
 
     pause() {
-        if (this._paused)
-            return;
+        if (this._paused) return;
         this._paused = true;
         this._cancelReconnect();
         this._cancelRefresh();
@@ -108,8 +106,7 @@ export class GatewayClient {
     }
 
     resume() {
-        if (!this._paused)
-            return;
+        if (!this._paused) return;
         this._paused = false;
         this.reconnectNow();
     }
@@ -138,11 +135,11 @@ export class GatewayClient {
 
     /** Mark one notification read, by its `ts`, as the dashboard's bell does. */
     async ackNotification(ts) {
-        return await this._json('POST', '/api/notifications/ack', {ts}) !== null;
+        return (await this._json('POST', '/api/notifications/ack', {ts})) !== null;
     }
 
     async restart() {
-        return await this._json('POST', '/api/restart', {}) !== null;
+        return (await this._json('POST', '/api/restart', {})) !== null;
     }
 
     _base() {
@@ -151,15 +148,17 @@ export class GatewayClient {
 
     _withToken(url) {
         const {token} = this._getConfig();
-        if (!token)
-            return url;
+        if (!token) return url;
         return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
     }
 
     /** Send a message; network errors resolve to status 0, cancellation rejects. */
     _send(message) {
         return new Promise((resolve, reject) => {
-            this._session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, this._cancellable,
+            this._session.send_and_read_async(
+                message,
+                GLib.PRIORITY_DEFAULT,
+                this._cancellable,
                 (session, result) => {
                     try {
                         const bytes = session.send_and_read_finish(result);
@@ -168,12 +167,11 @@ export class GatewayClient {
                             text: this._decoder.decode(bytes.get_data() ?? new Uint8Array())
                         });
                     } catch (e) {
-                        if (isCancelled(e))
-                            reject(e);
-                        else
-                            resolve({status: 0, text: ''});
+                        if (isCancelled(e)) reject(e);
+                        else resolve({status: 0, text: ''});
                     }
-                });
+                }
+            );
         });
     }
 
@@ -181,16 +179,17 @@ export class GatewayClient {
     async _json(method, path, body = null) {
         const message = Soup.Message.new(method, this._withToken(`${this._base()}${path}`));
         if (body !== null) {
-            message.set_request_body_from_bytes('application/json',
-                new GLib.Bytes(this._encoder.encode(JSON.stringify(body))));
+            message.set_request_body_from_bytes(
+                'application/json',
+                new GLib.Bytes(this._encoder.encode(JSON.stringify(body)))
+            );
         }
         const {status, text} = await this._send(message);
         if (status === Soup.Status.UNAUTHORIZED || status === Soup.Status.FORBIDDEN) {
             this._setAuthError(true);
             return null;
         }
-        if (status < 200 || status >= 300)
-            return null;
+        if (status < 200 || status >= 300) return null;
         this._setAuthError(false);
         try {
             return text ? JSON.parse(text) : {};
@@ -206,40 +205,42 @@ export class GatewayClient {
     }
 
     _setOnline(online) {
-        if (online === this._online)
-            return;
+        if (online === this._online) return;
         this._online = online;
         this._cb.onOnline(online);
     }
 
     _setAuthError(bad) {
-        if (bad === this._authError)
-            return;
+        if (bad === this._authError) return;
         this._authError = bad;
         this._cb.onAuthError(bad);
     }
 
     _openWebsocket() {
-        if (this._paused)
-            return;
+        if (this._paused) return;
         this._cancelRefresh();
         this._closeWebsocket();
         const message = Soup.Message.new('GET', this._wsUri());
         const cancellable = new Gio.Cancellable();
         this._wsCancellable = cancellable;
-        this._session.websocket_connect_async(message, null, [], GLib.PRIORITY_DEFAULT, cancellable,
+        this._session.websocket_connect_async(
+            message,
+            null,
+            [],
+            GLib.PRIORITY_DEFAULT,
+            cancellable,
             (session, result) => {
                 let ws;
                 try {
                     ws = session.websocket_connect_finish(result);
                 } catch (e) {
                     // Cancelled: a newer attempt or destroy() owns the state now.
-                    if (isCancelled(e))
-                        return;
+                    if (isCancelled(e)) return;
                     // 401/403 on the handshake is a bad token, not a dead gateway.
                     const status = message.get_status();
-                    this._setAuthError(status === Soup.Status.UNAUTHORIZED ||
-                        status === Soup.Status.FORBIDDEN);
+                    this._setAuthError(
+                        status === Soup.Status.UNAUTHORIZED || status === Soup.Status.FORBIDDEN
+                    );
                     this._setOnline(false);
                     this._scheduleReconnect();
                     return;
@@ -276,7 +277,8 @@ export class GatewayClient {
                     }),
                     ws.connect('error', () => this._setOnline(false))
                 ];
-            });
+            }
+        );
     }
 
     _handleFrame(text) {
@@ -290,19 +292,14 @@ export class GatewayClient {
             this._cb.onSlots(Array.isArray(frame.data) ? frame.data : []);
             return;
         }
-        if (!frame.data || typeof frame.data !== 'object')
-            return;
-        if (frame.type === 'notification')
-            this._cb.onNotification(frame.data);
-        else if (frame.type === 'dashboard')
-            this._cb.onStatus(frame.data);
-        else if (frame.type === 'update_progress')
-            this._cb.onUpdateProgress(frame.data);
+        if (!frame.data || typeof frame.data !== 'object') return;
+        if (frame.type === 'notification') this._cb.onNotification(frame.data);
+        else if (frame.type === 'dashboard') this._cb.onStatus(frame.data);
+        else if (frame.type === 'update_progress') this._cb.onUpdateProgress(frame.data);
     }
 
     _scheduleReconnect() {
-        if (this._paused || this._reconnectId)
-            return;
+        if (this._paused || this._reconnectId) return;
         const delay = this._backoff;
         this._backoff = Math.min(this._backoff * 2, GatewayClient.BACKOFF_MAX_S);
         this._reconnectId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delay, () => {
@@ -340,8 +337,7 @@ export class GatewayClient {
     _scheduleRefresh() {
         this._cancelRefresh();
         const {token} = this._getConfig();
-        if (!token)
-            return;
+        if (!token) return;
         const delay = Math.round(refreshDelaySecs(token, Date.now()));
         this._refreshId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.max(1, delay), () => {
             this._refreshId = 0;
@@ -359,21 +355,18 @@ export class GatewayClient {
 
     /** One refresh ping, then arm the next — only while connected. */
     _refreshSession() {
-        if (this._paused || !this._online)
-            return;
+        if (this._paused || !this._online) return;
         // fetchStatus() carries the query token; a 2xx renews the cookie, a
         // 401/403 flips authError and the normal reconnect/mint path recovers.
         this.fetchStatus()
             .then(() => {
-                if (this._online && !this._paused)
-                    this._scheduleRefresh();
+                if (this._online && !this._paused) this._scheduleRefresh();
             })
             .catch(() => {});
     }
 
     _disconnectWsSignals() {
-        for (const id of this._wsSignalIds)
-            this._ws.disconnect(id);
+        for (const id of this._wsSignalIds) this._ws.disconnect(id);
         this._wsSignalIds = [];
     }
 

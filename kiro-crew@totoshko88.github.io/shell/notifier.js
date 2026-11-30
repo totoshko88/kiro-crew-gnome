@@ -22,17 +22,13 @@ export class Notifier {
             ? new MessageTray.Notification({source, title, body})
             : new MessageTray.Notification(source, title, body);
         // The notification and its handler go with the source in destroy().
-        if (onActivated)
-            notification.connect('activated', () => onActivated());
-        if (HAS_MODERN_MESSAGE_TRAY)
-            source.addNotification(notification);
-        else
-            source.showNotification(notification);
+        if (onActivated) notification.connect('activated', () => onActivated());
+        if (HAS_MODERN_MESSAGE_TRAY) source.addNotification(notification);
+        else source.showNotification(notification);
     }
 
     _ensureSource() {
-        if (this._source)
-            return this._source;
+        if (this._source) return this._source;
         const source = HAS_MODERN_MESSAGE_TRAY
             ? new MessageTray.Source({title: 'Kiro Crew', iconName: this._iconName})
             : new MessageTray.Source('Kiro Crew', this._iconName);
@@ -47,8 +43,7 @@ export class Notifier {
     }
 
     destroy() {
-        if (!this._source)
-            return;
+        if (!this._source) return;
         this._source.disconnect(this._sourceDestroyId);
         this._sourceDestroyId = 0;
         this._source.destroy();

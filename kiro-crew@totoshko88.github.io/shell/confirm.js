@@ -41,8 +41,7 @@ export class Confirmation {
     }
 
     _close() {
-        if (!this._dialog)
-            return;
+        if (!this._dialog) return;
         this._dialog.disconnect(this._dialogDestroyId);
         this._dialogDestroyId = 0;
         this._dialog.destroy();

@@ -8,7 +8,12 @@
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {isCancelled, logUnlessCancelled} from '../lib/cancel.js';
-import {updateInfoFromStatus, statusHasUpdateFields, activeProgress, isFailedStep} from '../lib/updateInfo.js';
+import {
+    updateInfoFromStatus,
+    statusHasUpdateFields,
+    activeProgress,
+    isFailedStep
+} from '../lib/updateInfo.js';
 
 const CHANNELS = new Set(['stable', 'insider']);
 
@@ -18,12 +23,18 @@ function versionOf(info) {
 
 function progressLabel(step) {
     switch (step) {
-        case 'pulling': return _('Updating: downloading…');
-        case 'syncing': return _('Updating: syncing…');
-        case 'building': return _('Updating: building…');
-        case 'installing': return _('Updating: installing…');
-        case 'restarting': return _('Updating: restarting…');
-        default: return _('Updating…');
+        case 'pulling':
+            return _('Updating: downloading…');
+        case 'syncing':
+            return _('Updating: syncing…');
+        case 'building':
+            return _('Updating: building…');
+        case 'installing':
+            return _('Updating: installing…');
+        case 'restarting':
+            return _('Updating: restarting…');
+        default:
+            return _('Updating…');
     }
 }
 
@@ -58,12 +69,10 @@ export class UpdateManager {
 
     /** The update menu entry: {visible, label, sensitive}. */
     menuItem(gatewayUp) {
-        if (!gatewayUp || !this._connection.canControl)
-            return {visible: false, label: '', sensitive: false};
+        if (!gatewayUp || !this._connection.canControl) return {visible: false, label: '', sensitive: false};
         if (this._progress)
             return {visible: true, label: progressLabel(this._progress.step), sensitive: false};
-        if (this._applying)
-            return {visible: true, label: _('Updating…'), sensitive: false};
+        if (this._applying) return {visible: true, label: _('Updating…'), sensitive: false};
         if (this._checking && !this._info)
             return {visible: true, label: _('Checking for updates…'), sensitive: false};
         const info = this._info;
@@ -72,16 +81,13 @@ export class UpdateManager {
             // An ellipsis when the click opens the update-command dialog.
             const viaTerminal = !info.can_apply;
             let label;
-            if (!v)
-                label = info.update_required ? _('Update required') : _('Update available');
+            if (!v) label = info.update_required ? _('Update required') : _('Update available');
             else if (info.update_required)
                 label = (viaTerminal ? _('Update required: %s…') : _('Update required: %s')).replace('%s', v);
-            else
-                label = (viaTerminal ? _('Update to %s…') : _('Update to %s')).replace('%s', v);
+            else label = (viaTerminal ? _('Update to %s…') : _('Update to %s')).replace('%s', v);
             return {visible: true, label, sensitive: true};
         }
-        if (info?.update_required)
-            return {visible: true, label: _('Update required'), sensitive: true};
+        if (info?.update_required) return {visible: true, label: _('Update required'), sensitive: true};
         return {visible: true, label: _('Check for updates'), sensitive: true};
     }
 
@@ -97,11 +103,9 @@ export class UpdateManager {
      * too old to send them is checked once instead.
      */
     onStatus(status) {
-        if (!this._connection.canControl)
-            return;
+        if (!this._connection.canControl) return;
         if (!statusHasUpdateFields(status)) {
-            if (!this.known)
-                this.refresh();
+            if (!this.known) this.refresh();
             return;
         }
         const before = JSON.stringify(this.menuItem(true));
@@ -112,18 +116,18 @@ export class UpdateManager {
             this._mirrorChannel(info.channel);
             this._announceRequired(info);
         }
-        if (JSON.stringify(this.menuItem(true)) !== before)
-            this._hooks.onChanged();
+        if (JSON.stringify(this.menuItem(true)) !== before) this._hooks.onChanged();
     }
 
     /** A live update_progress event: show the step, report a failure once. */
     onProgress({step, detail}) {
-        if (!this._connection.canControl)
-            return;
+        if (!this._connection.canControl) return;
         this._progress = activeProgress({step, detail});
         if (isFailedStep(step)) {
-            this._notifier.notify(_('Could not update %s').replace('%s', this._connection.profile.name),
-                detail || _('See the gateway logs for details.'));
+            this._notifier.notify(
+                _('Could not update %s').replace('%s', this._connection.profile.name),
+                detail || _('See the gateway logs for details.')
+            );
         }
         this._hooks.onChanged();
     }
@@ -134,19 +138,23 @@ export class UpdateManager {
             return;
         }
         const key = info.update_min_version || versionOf(info);
-        if (key === this._requiredNotified)
-            return;
+        if (key === this._requiredNotified) return;
         this._requiredNotified = key;
-        this._notifier.notify(_('Kiro Crew update required'), info.update_min_version
-            ? _('The gateway requires version %s or newer. Click to update.').replace('%s', info.update_min_version)
-            : _('The gateway requires an update. Click to update.'),
-        () => this.activate());
+        this._notifier.notify(
+            _('Kiro Crew update required'),
+            info.update_min_version
+                ? _('The gateway requires version %s or newer. Click to update.').replace(
+                      '%s',
+                      info.update_min_version
+                  )
+                : _('The gateway requires an update. Click to update.'),
+            () => this.activate()
+        );
     }
 
     /** Re-read the gateway's update state in the background. */
     refresh() {
-        if (this._checking || !this._connection.canControl || !this._connection.client.online)
-            return;
+        if (this._checking || !this._connection.canControl || !this._connection.client.online) return;
         this._check().catch(e => logUnlessCancelled(e, 'update check failed'));
     }
 
@@ -165,8 +173,7 @@ export class UpdateManager {
             this._mirroredChannel = null;
             return;
         }
-        if (!this._connection.canControl || !this._connection.client.online)
-            return;
+        if (!this._connection.canControl || !this._connection.client.online) return;
         this._switchChannel(channel).catch(e => logUnlessCancelled(e, 'switching channel failed'));
     }
 
@@ -190,15 +197,21 @@ export class UpdateManager {
     async _checkAndReport() {
         const info = await this._check();
         if (!info) {
-            this._notifier.notify(_('Update check failed'),
-                _('Could not reach the gateway to check for updates.'));
+            this._notifier.notify(
+                _('Update check failed'),
+                _('Could not reach the gateway to check for updates.')
+            );
         } else if (info.update_available) {
             const v = versionOf(info);
-            this._notifier.notify(_('Update available'),
-                v ? _('Version %s is available.').replace('%s', v) : _('A newer version is available.'));
+            this._notifier.notify(
+                _('Update available'),
+                v ? _('Version %s is available.').replace('%s', v) : _('A newer version is available.')
+            );
         } else {
-            this._notifier.notify(_('Kiro Crew is up to date'),
-                _('You are on the latest %s release.').replace('%s', info.channel));
+            this._notifier.notify(
+                _('Kiro Crew is up to date'),
+                _('You are on the latest %s release.').replace('%s', info.channel)
+            );
         }
     }
 
@@ -208,8 +221,7 @@ export class UpdateManager {
      * _offerCommand) — the extension runs no installer here.
      */
     async _apply(info) {
-        if (this._applying)
-            return;
+        if (this._applying) return;
         const conn = this._connection;
         if (!info.can_apply) {
             this._offerCommand(info);
@@ -219,12 +231,11 @@ export class UpdateManager {
         this._applying = true;
         this._hooks.onChanged();
         try {
-            if (await conn.client.applyUpdate() === null)
+            if ((await conn.client.applyUpdate()) === null)
                 throw new Error(_('The gateway did not accept the update request.'));
         } catch (e) {
             this._applying = false;
-            if (isCancelled(e))
-                throw e;
+            if (isCancelled(e)) throw e;
             this._hooks.onChanged();
             this._notifier.notify(_('Could not update %s').replace('%s', name), e.message);
             return;
@@ -232,8 +243,10 @@ export class UpdateManager {
         this._applying = false;
         this._info = null;
         this._hooks.onChanged();
-        this._notifier.notify(_('Updating %s').replace('%s', name),
-            _('The gateway is applying the update and will restart.'));
+        this._notifier.notify(
+            _('Updating %s').replace('%s', name),
+            _('The gateway is applying the update and will restart.')
+        );
         conn.client.reconnectNow();
     }
 
@@ -249,14 +262,19 @@ export class UpdateManager {
         const title = v ? _('Update Kiro Crew to %s').replace('%s', v) : _('Update Kiro Crew');
         const command = info.remediation?.kind === 'command' ? String(info.remediation.command ?? '') : '';
         if (!command) {
-            this._notifier.notify(title, info.remediation?.message || _('Open the dashboard to update the gateway.'));
+            this._notifier.notify(
+                title,
+                info.remediation?.message || _('Open the dashboard to update the gateway.')
+            );
             this._hooks.openPage('/settings/about');
             return;
         }
         const hint = info.requires_restart
             ? `\n\n${_('When it finishes, choose Restart gateway in the Kiro Crew menu.')}`
             : '';
-        const intro = _('The gateway can’t update itself while it runs. Select the command below and run it in a terminal:');
+        const intro = _(
+            'The gateway can’t update itself while it runs. Select the command below and run it in a terminal:'
+        );
         const description = `${intro}\n\n${command}${hint}`;
         this._hooks.confirm({title, description, actionLabel: _('Close')}, () => {});
     }
@@ -264,22 +282,25 @@ export class UpdateManager {
     async _switchChannel(channel) {
         const reply = await this._connection.client.switchChannel(channel);
         if (reply === null) {
-            this._notifier.notify(_('Could not switch channel'),
-                _('The gateway did not accept the channel change.'));
+            this._notifier.notify(
+                _('Could not switch channel'),
+                _('The gateway did not accept the channel change.')
+            );
             return;
         }
         this._info = reply;
         this._hooks.onChanged();
-        this._notifier.notify(_('Release channel: %s').replace('%s', channel),
+        this._notifier.notify(
+            _('Release channel: %s').replace('%s', channel),
             reply.channel_move_pending
                 ? _('The switch takes effect on the next update.')
-                : _('Channel switched.'));
+                : _('Channel switched.')
+        );
     }
 
     /** The gateway owns its channel; show the truth in the preferences. */
     _mirrorChannel(channel) {
-        if (!CHANNELS.has(channel) || channel === this._settings.get_string('channel'))
-            return;
+        if (!CHANNELS.has(channel) || channel === this._settings.get_string('channel')) return;
         this._mirroredChannel = channel;
         this._settings.set_string('channel', channel);
     }

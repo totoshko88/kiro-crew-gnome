@@ -2,6 +2,7 @@
 // GJS globals + GNOME Shell extension style rules. Flat config does not read
 // .eslintignore, so the ignore globs live in the `ignores` block below.
 import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
 
 export default [
     {
@@ -34,28 +35,42 @@ export default [
             }
         },
         rules: {
-            indent: ['error', 4, {
-                SwitchCase: 1,
-                CallExpression: {arguments: 'off'},
-                ignoredNodes: ['CallExpression > ClassExpression.arguments']
-            }],
+            indent: [
+                'error',
+                4,
+                {
+                    SwitchCase: 1,
+                    CallExpression: {arguments: 'off'},
+                    ignoredNodes: ['CallExpression > ClassExpression.arguments']
+                }
+            ],
             'linebreak-style': ['error', 'unix'],
-            quotes: ['error', 'single', {
-                avoidEscape: true
-            }],
+            quotes: [
+                'error',
+                'single',
+                {
+                    avoidEscape: true
+                }
+            ],
             semi: ['error', 'always'],
-            'no-unused-vars': ['error', {
-                args: 'none',
-                varsIgnorePattern: '^_',
-                // ESLint 9 flipped the caughtErrors default to 'all'; ESLint 8
-                // ignored caught errors by default. Preserve the prior behavior
-                // (empty catch bindings are intentional here) rather than churn
-                // every catch block.
-                caughtErrors: 'none'
-            }],
-            'no-constant-condition': ['error', {
-                checkLoops: false
-            }],
+            'no-unused-vars': [
+                'error',
+                {
+                    args: 'none',
+                    varsIgnorePattern: '^_',
+                    // ESLint 9 flipped the caughtErrors default to 'all'; ESLint 8
+                    // ignored caught errors by default. Preserve the prior behavior
+                    // (empty catch bindings are intentional here) rather than churn
+                    // every catch block.
+                    caughtErrors: 'none'
+                }
+            ],
+            'no-constant-condition': [
+                'error',
+                {
+                    checkLoops: false
+                }
+            ],
             'prefer-const': 'error',
             'no-var': 'error',
             'prefer-arrow-callback': 'error',
@@ -73,21 +88,27 @@ export default [
             'keyword-spacing': 'error',
             'object-curly-spacing': ['error', 'never'],
             'space-before-blocks': 'error',
-            'space-before-function-paren': ['error', {
-                anonymous: 'never',
-                named: 'never',
-                asyncArrow: 'always'
-            }],
+            'space-before-function-paren': [
+                'error',
+                {
+                    anonymous: 'never',
+                    named: 'never',
+                    asyncArrow: 'always'
+                }
+            ],
             'space-infix-ops': 'error',
             'space-unary-ops': 'error',
             'spaced-comment': 'error',
             'switch-colon-spacing': 'error',
             'arrow-parens': ['error', 'as-needed'],
             'brace-style': 'error',
-            camelcase: ['error', {
-                properties: 'never',
-                allow: ['^[A-Z_]+$']
-            }],
+            camelcase: [
+                'error',
+                {
+                    properties: 'never',
+                    allow: ['^[A-Z_]+$']
+                }
+            ],
             eqeqeq: 'error',
             'no-restricted-properties': [
                 'error',
@@ -115,10 +136,13 @@ export default [
             'no-restricted-syntax': [
                 'error',
                 {
-                    selector: 'MethodDefinition[key.name="_init"] > FunctionExpression[params.length=1] > BlockStatement[body.length=1] CallExpression[arguments.length=1][callee.object.type="Super"][callee.property.name="_init"]',
+                    selector:
+                        'MethodDefinition[key.name="_init"] > FunctionExpression[params.length=1] > BlockStatement[body.length=1] CallExpression[arguments.length=1][callee.object.type="Super"][callee.property.name="_init"]',
                     message: 'Non-chaining _init() call with a single parameter can be omitted'
                 }
             ]
         }
-    }
+    },
+    // Must stay last: disables ESLint formatting rules that conflict with Prettier.
+    prettier
 ];

@@ -10,7 +10,11 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {isCancelled} from '../lib/cancel.js';
 import {LocalBootstrap} from '../lib/localBootstrap.js';
 import {
-    DEFAULT_PORT, normalizeProfile, profileError, profileBaseUrl, profileSummary
+    DEFAULT_PORT,
+    normalizeProfile,
+    profileError,
+    profileBaseUrl,
+    profileSummary
 } from '../lib/profiles.js';
 import {readProfiles, writeProfiles, readActiveProfile, migrateLegacyProfiles} from '../lib/profileStore.js';
 
@@ -35,9 +39,11 @@ export class ProfilesGroup {
 
         this.group = new Adw.PreferencesGroup({
             title: _('Gateway profiles'),
-            description: _('One profile per gateway on this computer, each with its own port and token. ' +
-                'To reach a gateway on another machine, connect it in the Kiro Crew dashboard ' +
-                'under Settings → Remote Crew — it opens and keeps the connection itself.')
+            description: _(
+                'One profile per gateway on this computer, each with its own port and token. ' +
+                    'To reach a gateway on another machine, connect it in the Kiro Crew dashboard ' +
+                    'under Settings → Remote Crew — it opens and keeps the connection itself.'
+            )
         });
         const addBtn = new Gtk.Button({
             icon_name: 'list-add-symbolic',
@@ -51,15 +57,13 @@ export class ProfilesGroup {
         this._activeRow = new Adw.ComboRow({title: _('Active profile')});
         this._activeChangedId = this._activeRow.connect('notify::selected', () => {
             const p = readProfiles(settings)[this._activeRow.selected];
-            if (p)
-                settings.set_string('active-profile', p.id);
+            if (p) settings.set_string('active-profile', p.id);
         });
         this.group.add(this._activeRow);
         this.group.add(this._buildOpenRow());
 
         this._changedId = settings.connect('changed', (_s, key) => {
-            if (key === 'profiles' || key === 'active-profile')
-                this._refresh(false);
+            if (key === 'profiles' || key === 'active-profile') this._refresh(false);
         });
         window.connect('close-request', () => {
             settings.disconnect(this._changedId);
@@ -109,8 +113,7 @@ export class ProfilesGroup {
         }
         for (const r of this._rows) {
             const p = profiles.find(x => x.id === r.id);
-            if (p && !r.dirty)
-                r.setToken(p.token);
+            if (p && !r.dirty) r.setToken(p.token);
         }
     }
 
@@ -118,14 +121,16 @@ export class ProfilesGroup {
         const activeId = readActiveProfile(this._settings).id;
         this._activeRow.block_signal_handler(this._activeChangedId);
         this._activeRow.model = Gtk.StringList.new(profiles.map(p => p.name));
-        this._activeRow.selected = Math.max(0, profiles.findIndex(p => p.id === activeId));
+        this._activeRow.selected = Math.max(
+            0,
+            profiles.findIndex(p => p.id === activeId)
+        );
         this._activeRow.unblock_signal_handler(this._activeChangedId);
     }
 
     _rebuildRows(profiles) {
         const expanded = new Set(this._rows.filter(r => r.row.expanded).map(r => r.id));
-        for (const r of this._rows)
-            this.group.remove(r.row);
+        for (const r of this._rows) this.group.remove(r.row);
         this._rows = profiles.map(p => this._buildRow(p, {canDelete: profiles.length > 1}));
         for (const r of this._rows) {
             r.row.expanded = expanded.has(r.id);
@@ -135,8 +140,10 @@ export class ProfilesGroup {
 
     _addDraft() {
         if (!this._draft) {
-            this._draft = this._buildRow(normalizeProfile({port: String(DEFAULT_PORT)}),
-                {canDelete: true, draft: true});
+            this._draft = this._buildRow(normalizeProfile({port: String(DEFAULT_PORT)}), {
+                canDelete: true,
+                draft: true
+            });
             this.group.add(this._draft.row);
         }
         this._draft.row.expanded = true;
@@ -177,29 +184,27 @@ export class ProfilesGroup {
         actionsRow.add_suffix(deleteBtn);
         actionsRow.add_suffix(saveBtn);
 
-        for (const w of [name, port, token, fetchRow, actionsRow])
-            row.add_row(w);
+        for (const w of [name, port, token, fetchRow, actionsRow]) row.add_row(w);
 
-        const edited = () => normalizeProfile({
-            id: p.id,
-            name: name.text,
-            port: port.text,
-            token: token.text
-        });
+        const edited = () =>
+            normalizeProfile({
+                id: p.id,
+                name: name.text,
+                port: port.text,
+                token: token.text
+            });
 
         const entry = {id: p.id, row, dirty: draft};
         const markDirty = () => {
             entry.dirty = true;
             saveBtn.sensitive = true;
         };
-        for (const w of [name, port])
-            w.connect('changed', markDirty);
+        for (const w of [name, port]) w.connect('changed', markDirty);
         const tokenChangedId = token.connect('changed', markDirty);
 
         // A token refreshed elsewhere must not count as an edit.
         entry.setToken = t => {
-            if (token.text === t)
-                return;
+            if (token.text === t) return;
             token.block_signal_handler(tokenChangedId);
             token.text = t;
             token.unblock_signal_handler(tokenChangedId);
@@ -230,30 +235,30 @@ export class ProfilesGroup {
 
     _fetchToken(profile, button, tokenField) {
         button.sensitive = false;
-        this._bootstrap.fetchToken(profile.port).then(token => {
-            button.sensitive = true;
-            if (!token) {
-                this._toast(_('Could not fetch a token from the local gateway.'));
-                return;
-            }
-            // An edit like any other: Save stores it.
-            tokenField.text = token;
-            this._toast(_('Token fetched — press Save to keep it.'));
-        }).catch(e => {
-            if (isCancelled(e))
-                return;
-            button.sensitive = true;
-            logError(e, 'kiro-crew: token fetch failed');
-        });
+        this._bootstrap
+            .fetchToken(profile.port)
+            .then(token => {
+                button.sensitive = true;
+                if (!token) {
+                    this._toast(_('Could not fetch a token from the local gateway.'));
+                    return;
+                }
+                // An edit like any other: Save stores it.
+                tokenField.text = token;
+                this._toast(_('Token fetched — press Save to keep it.'));
+            })
+            .catch(e => {
+                if (isCancelled(e)) return;
+                button.sensitive = true;
+                logError(e, 'kiro-crew: token fetch failed');
+            });
     }
 
     _save(profile, entry, draft) {
         const profiles = readProfiles(this._settings);
         const idx = profiles.findIndex(x => x.id === profile.id);
-        if (idx >= 0)
-            profiles[idx] = profile;
-        else
-            profiles.push(profile);
+        if (idx >= 0) profiles[idx] = profile;
+        else profiles.push(profile);
         entry.dirty = false;
         if (draft) {
             this.group.remove(entry.row);

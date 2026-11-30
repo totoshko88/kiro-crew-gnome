@@ -3,8 +3,7 @@
 
 import GLib from 'gi://GLib';
 
-const here = GLib.path_get_dirname(
-    import.meta.url.replace('file://', ''));
+const here = GLib.path_get_dirname(import.meta.url.replace('file://', ''));
 const url = `file://${here}/../kiro-crew@totoshko88.github.io/lib/updateInfo.js`;
 
 const {updateInfoFromStatus, statusHasUpdateFields, activeProgress, isFailedStep} = await import(url);
@@ -22,8 +21,9 @@ function eq(got, want, msg) {
 }
 
 // A status frame from a cli.sh install on insider (kirocrew 0.11.0rc1), trimmed.
-const COMMAND = "set -e; _kc_body=\"$(curl -fsSL --proto '=https' https://download.crew.kiro.dev/cli.sh)\"; " +
-    "test -n \"$_kc_body\"; printf '%s\\n' \"$_kc_body\" | sh -s -- --channel insider";
+const COMMAND =
+    'set -e; _kc_body="$(curl -fsSL --proto \'=https\' https://download.crew.kiro.dev/cli.sh)"; ' +
+    'test -n "$_kc_body"; printf \'%s\\n\' "$_kc_body" | sh -s -- --channel insider';
 const status = {
     uptime: '8m 59s',
     update_available: true,
@@ -50,10 +50,17 @@ eq(info.requires_restart, true, 'requires restart');
 eq(info.update_required, false, 'not required');
 
 eq(updateInfoFromStatus({...status, update_command: ''}).remediation, null, 'no command, no remediation');
-eq(updateInfoFromStatus({...status, update_required: true, update_min_version: '0.11.0'}).update_min_version,
-    '0.11.0', 'required floor');
+eq(
+    updateInfoFromStatus({...status, update_required: true, update_min_version: '0.11.0'}).update_min_version,
+    '0.11.0',
+    'required floor'
+);
 // Before a check succeeds the gateway sends update_available: null.
-eq(updateInfoFromStatus({...status, update_check_status: 'checking', update_available: null}), null, 'checking: no verdict');
+eq(
+    updateInfoFromStatus({...status, update_check_status: 'checking', update_available: null}),
+    null,
+    'checking: no verdict'
+);
 eq(updateInfoFromStatus({...status, update_check_status: 'failed'}), null, 'failed check: no verdict');
 eq(updateInfoFromStatus({uptime: '1m'}), null, 'older gateway: no verdict');
 eq(updateInfoFromStatus(null), null, 'null status');
@@ -63,7 +70,11 @@ eq(statusHasUpdateFields({uptime: '1m'}), false, 'older gateway has none');
 eq(statusHasUpdateFields(null), false, 'null has none');
 
 eq(activeProgress(null), null, 'no progress');
-eq(activeProgress({step: 'building', detail: 'pip'}), {step: 'building', detail: 'pip'}, 'building is active');
+eq(
+    activeProgress({step: 'building', detail: 'pip'}),
+    {step: 'building', detail: 'pip'},
+    'building is active'
+);
 eq(activeProgress({step: 'restarting'}), {step: 'restarting', detail: ''}, 'restarting is active');
 eq(activeProgress({step: 'done', detail: ''}), null, 'done ends it');
 eq(activeProgress({step: 'failed', detail: 'x'}), null, 'failed ends it');
@@ -74,5 +85,4 @@ eq(isFailedStep('error'), true, 'error is a failure');
 eq(isFailedStep('done'), false, 'done is not');
 
 print(fail === 0 ? 'ALL PASS' : `${fail} FAILED`);
-if (fail > 0)
-    imports.system.exit(1);
+if (fail > 0) imports.system.exit(1);

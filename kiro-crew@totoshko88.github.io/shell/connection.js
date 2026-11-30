@@ -9,7 +9,12 @@ import {LocalBootstrap} from '../lib/localBootstrap.js';
 import {logUnlessCancelled} from '../lib/cancel.js';
 import {profileBaseUrl} from '../lib/profiles.js';
 import {slotName} from '../lib/state.js';
-import {readProfiles, readActiveProfile, migrateLegacyProfiles, setProfileToken} from '../lib/profileStore.js';
+import {
+    readProfiles,
+    readActiveProfile,
+    migrateLegacyProfiles,
+    setProfileToken
+} from '../lib/profileStore.js';
 
 /** What, when it changes, makes the profile a different gateway. */
 function connectionKey(p) {
@@ -42,13 +47,11 @@ export class GatewayConnection {
             onOnline: online => this._handlers.onOnline(online),
             onAuthError: bad => {
                 this._handlers.onAuthError(bad);
-                if (bad)
-                    this.tryToken();
+                if (bad) this.tryToken();
             },
             onReauth: () => this._reauth()
         });
-        if (!this._profile.token)
-            this.tryToken();
+        if (!this._profile.token) this.tryToken();
     }
 
     get profile() {
@@ -89,8 +92,7 @@ export class GatewayConnection {
 
     _withToken(url) {
         const token = this._profile.token;
-        if (!token)
-            return url;
+        if (!token) return url;
         return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
     }
 
@@ -108,12 +110,9 @@ export class GatewayConnection {
             // A different gateway: drop the old one's session cookie so it
             // can't shadow the new profile's token on the next exchange.
             this._client.clearSession();
-            if (this._client.paused)
-                this._client.resume();
-            else
-                this._client.reconnectNow();
-            if (!this._profile.token)
-                this.tryToken();
+            if (this._client.paused) this._client.resume();
+            else this._client.reconnectNow();
+            if (!this._profile.token) this.tryToken();
             return 'switched';
         }
         if (this._profile.token !== prev.token) {
@@ -131,39 +130,40 @@ export class GatewayConnection {
      * gateway on this computer.
      */
     tryToken() {
-        if (this._mintingToken)
-            return Promise.resolve(false);
+        if (this._mintingToken) return Promise.resolve(false);
         const id = this._profile.id;
         this._mintingToken = true;
         // Storing the token rewrites the profile; reload() then reconnects.
         // Resolves true when the profile token changed (a reconnect is already
         // on its way), false otherwise (the caller may need to reconnect).
-        return this._bootstrap.fetchToken(this._profile.port).then(token => {
-            this._mintingToken = false;
-            if (this._profile.id !== id)
-                return false;
-            if (token) {
-                if (token !== this._profile.token) {
-                    setProfileToken(this._settings, id, token);
-                    return true;
+        return this._bootstrap
+            .fetchToken(this._profile.port)
+            .then(token => {
+                this._mintingToken = false;
+                if (this._profile.id !== id) return false;
+                if (token) {
+                    if (token !== this._profile.token) {
+                        setProfileToken(this._settings, id, token);
+                        return true;
+                    }
+                    return false;
                 }
+                // A local mint the gateway refused on owner-provenance grounds
+                // (gateway 0.11+) can't be retried into success — the shell is not
+                // the owner process the gateway will mint for. Tell the caller so
+                // it can point the user at the dashboard's CLI login link once,
+                // instead of looping. A network error ('' with no refusal code)
+                // is left to the normal reconnect path.
+                const code = this._bootstrap.lastCode;
+                if (code && code !== 'unreachable' && this._handlers.onMintRefused)
+                    this._handlers.onMintRefused(code);
                 return false;
-            }
-            // A local mint the gateway refused on owner-provenance grounds
-            // (gateway 0.11+) can't be retried into success — the shell is not
-            // the owner process the gateway will mint for. Tell the caller so
-            // it can point the user at the dashboard's CLI login link once,
-            // instead of looping. A network error ('' with no refusal code)
-            // is left to the normal reconnect path.
-            const code = this._bootstrap.lastCode;
-            if (code && code !== 'unreachable' && this._handlers.onMintRefused)
-                this._handlers.onMintRefused(code);
-            return false;
-        }).catch(e => {
-            this._mintingToken = false;
-            logUnlessCancelled(e, 'token fetch failed');
-            return false;
-        });
+            })
+            .catch(e => {
+                this._mintingToken = false;
+                logUnlessCancelled(e, 'token fetch failed');
+                return false;
+            });
     }
 
     /**
@@ -175,8 +175,7 @@ export class GatewayConnection {
     _reauth() {
         if (!this._mintingToken) {
             this.tryToken().then(changed => {
-                if (!changed)
-                    this._client.reconnectNow();
+                if (!changed) this._client.reconnectNow();
             });
             return;
         }

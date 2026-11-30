@@ -18,8 +18,7 @@ const FAILED_STEPS = new Set(['failed', 'error']);
  * gateway sends update_available: null then).
  */
 export function updateInfoFromStatus(status) {
-    if (status?.update_check_status !== 'succeeded')
-        return null;
+    if (status?.update_check_status !== 'succeeded') return null;
     const command = typeof status.update_command === 'string' ? status.update_command : '';
     return {
         update_available: status.update_available === true,
@@ -44,8 +43,7 @@ export function statusHasUpdateFields(status) {
 /** {step, detail} of an update in flight, or null when none is. */
 export function activeProgress(progress) {
     const step = typeof progress?.step === 'string' ? progress.step : '';
-    if (!step || FINAL_STEPS.has(step))
-        return null;
+    if (!step || FINAL_STEPS.has(step)) return null;
     return {step, detail: String(progress.detail ?? '')};
 }
 

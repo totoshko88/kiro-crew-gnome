@@ -64,8 +64,7 @@ function reportAwaitsAuth(report) {
 
 /** Why a slot waits on you, when the menu should say so: 'mcp-auth' or null. */
 export function slotHint(slot) {
-    if (!slot || reportHasError(slot.mcp_report) || slot.pending_approval || slot.needs_input)
-        return null;
+    if (!slot || reportHasError(slot.mcp_report) || slot.pending_approval || slot.needs_input) return null;
     return reportAwaitsAuth(slot.mcp_report) ? 'mcp-auth' : null;
 }
 
@@ -75,8 +74,13 @@ export function slotHint(slot) {
  * only the main agent's turn.
  */
 function slotIsWorking(slot) {
-    return Boolean(slot.running || slot.subagents_running || slot.compacting ||
-        (Number(slot.subagents_queued) || 0) > 0 || (Number(slot.queue_depth) || 0) > 0);
+    return Boolean(
+        slot.running ||
+        slot.subagents_running ||
+        slot.compacting ||
+        (Number(slot.subagents_queued) || 0) > 0 ||
+        (Number(slot.queue_depth) || 0) > 0
+    );
 }
 
 /**
@@ -87,14 +91,11 @@ function slotIsWorking(slot) {
  * don't count.
  */
 export function slotState(slot) {
-    if (!slot || typeof slot !== 'object')
-        return STATE.IDLE;
-    if (reportHasError(slot.mcp_report))
-        return STATE.ERROR;
+    if (!slot || typeof slot !== 'object') return STATE.IDLE;
+    if (reportHasError(slot.mcp_report)) return STATE.ERROR;
     if (slot.pending_approval || slot.needs_input || reportAwaitsAuth(slot.mcp_report))
         return STATE.ATTENTION;
-    if (slotIsWorking(slot))
-        return STATE.BUSY;
+    if (slotIsWorking(slot)) return STATE.BUSY;
     return STATE.IDLE;
 }
 
@@ -109,25 +110,23 @@ export function slotState(slot) {
  * @returns {string} one of STATE.*
  */
 export function aggregateState({
-    online, slots = [], criticalNotice = false, authError = false, stopped = false
+    online,
+    slots = [],
+    criticalNotice = false,
+    authError = false,
+    stopped = false
 }) {
     // Stopped on purpose is not a fault, whatever the dead socket left behind.
-    if (stopped)
-        return STATE.STOPPED;
+    if (stopped) return STATE.STOPPED;
     // A rejected token reads as "fix your token", not as an outage.
-    if (authError)
-        return STATE.AUTH;
-    if (!online)
-        return STATE.OFFLINE;
+    if (authError) return STATE.AUTH;
+    if (!online) return STATE.OFFLINE;
     let best = STATE.IDLE;
     const bump = s => {
-        if (PRIORITY[s] > PRIORITY[best])
-            best = s;
+        if (PRIORITY[s] > PRIORITY[best]) best = s;
     };
-    if (criticalNotice)
-        bump(STATE.ERROR);
-    for (const slot of slots)
-        bump(slotState(slot));
+    if (criticalNotice) bump(STATE.ERROR);
+    for (const slot of slots) bump(slotState(slot));
     return best;
 }
 
@@ -156,12 +155,10 @@ export function slotName(key) {
 /** Last activity in epoch ms (the gateway sends ISO-8601); unknown sorts last. */
 export function slotRecency(slot) {
     for (const v of [slot?.last_activity_ts, slot?.last_turn_ts, slot?.last_ts]) {
-        if (typeof v === 'number' && Number.isFinite(v))
-            return v;
+        if (typeof v === 'number' && Number.isFinite(v)) return v;
         if (typeof v === 'string' && v) {
             const t = Date.parse(v);
-            if (Number.isFinite(t))
-                return t;
+            if (Number.isFinite(t)) return t;
         }
     }
     return -Infinity;
@@ -174,16 +171,13 @@ export function targetSlotKey(aggregate, slots = []) {
         [STATE.ATTENTION]: s => slotState(s) === STATE.ATTENTION,
         [STATE.BUSY]: s => slotState(s) === STATE.BUSY
     }[aggregate];
-    if (!want)
-        return null;
+    if (!want) return null;
     const matches = slots.filter(want);
-    if (matches.length === 0)
-        return null;
+    if (matches.length === 0) return null;
     // Most recently active wins.
     let best = matches[0];
     for (const s of matches) {
-        if (slotRecency(s) > slotRecency(best))
-            best = s;
+        if (slotRecency(s) > slotRecency(best)) best = s;
     }
     return best.key ?? null;
 }
@@ -193,8 +187,7 @@ export function activeSessionCount(slots = []) {
     let n = 0;
     for (const s of slots) {
         const st = slotState(s);
-        if (st === STATE.BUSY || st === STATE.ATTENTION)
-            n++;
+        if (st === STATE.BUSY || st === STATE.ATTENTION) n++;
     }
     return n;
 }

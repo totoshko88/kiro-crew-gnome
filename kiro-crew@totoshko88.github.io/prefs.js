@@ -2,8 +2,10 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
 
-import {ExtensionPreferences, gettext as _}
-    from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {
+    ExtensionPreferences,
+    gettext as _
+} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {ProfilesGroup} from './prefs/profiles.js';
 
@@ -28,8 +30,7 @@ export default class KiroCrewPrefs extends ExtensionPreferences {
         model.append(_('System default'));
         for (const app of apps) {
             const id = app.get_id();
-            if (!id)
-                continue;
+            if (!id) continue;
             ids.push(id);
             model.append(app.get_display_name());
         }
@@ -51,7 +52,9 @@ export default class KiroCrewPrefs extends ExtensionPreferences {
         const maxRow = new Adw.SpinRow({
             title: _('Recent sessions shown'),
             adjustment: new Gtk.Adjustment({
-                lower: 1, upper: 10, step_increment: 1,
+                lower: 1,
+                upper: 10,
+                step_increment: 1,
                 value: settings.get_int('max-sessions')
             })
         });
@@ -73,7 +76,9 @@ export default class KiroCrewPrefs extends ExtensionPreferences {
             title: _('Fallback poll interval (seconds)'),
             subtitle: _('Used only while the live connection is down'),
             adjustment: new Gtk.Adjustment({
-                lower: 5, upper: 300, step_increment: 5,
+                lower: 5,
+                upper: 300,
+                step_increment: 5,
                 value: settings.get_int('poll-interval')
             })
         });
@@ -84,8 +89,10 @@ export default class KiroCrewPrefs extends ExtensionPreferences {
 
         const updateGroup = new Adw.PreferencesGroup({
             title: _('Updates'),
-            description: _('The release channel of the active gateway, mirrored from it. ' +
-                'Changing it asks that gateway to switch; the move takes effect on its next update.')
+            description: _(
+                'The release channel of the active gateway, mirrored from it. ' +
+                    'Changing it asks that gateway to switch; the move takes effect on its next update.'
+            )
         });
         page.add(updateGroup);
 
@@ -103,8 +110,7 @@ export default class KiroCrewPrefs extends ExtensionPreferences {
         channelRow.selected = chIdx >= 0 ? chIdx : 0;
         channelRow.connect('notify::selected', () => {
             const next = channels[channelRow.selected] ?? 'stable';
-            if (next !== settings.get_string('channel'))
-                settings.set_string('channel', next);
+            if (next !== settings.get_string('channel')) settings.set_string('channel', next);
         });
         updateGroup.add(channelRow);
     }
