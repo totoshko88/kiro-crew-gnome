@@ -10,6 +10,14 @@ env:
   UUID: kiro-crew@totoshko88.github.io
 
 jobs:
+  release-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run release script tests
+        run: python3 -m unittest discover -s tests/release -v
+
   lint:
     runs-on: ubuntu-latest
     steps:
