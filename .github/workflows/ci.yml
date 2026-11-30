@@ -21,10 +21,13 @@ jobs:
           node-version: '20'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Check formatting (Prettier)
+        run: npm run format:check
 
   test:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@
 // GJS globals + GNOME Shell extension style rules. Flat config does not read
 // .eslintignore, so the ignore globs live in the `ignores` block below.
 import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
 
 export default [
     {
@@ -120,5 +121,7 @@ export default [
                 }
             ]
         }
-    }
+    },
+    // Must stay last: disables ESLint formatting rules that conflict with Prettier.
+    prettier
 ];
