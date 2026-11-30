@@ -62,20 +62,16 @@ export class GatewayLifecycle {
         // the gateway was started by hand: control that one through its API.
         if (this._service.installed && portMatches && !(DOWN.has(this._svcActive) && conn.client.online))
             return 'service';
-        if (conn.client.online || this._manualStopped)
-            return 'api';
+        if (conn.client.online || this._manualStopped) return 'api';
         return null;
     }
 
     /** Was the gateway stopped on purpose, or is a Stop/Start settling? */
     isStopped() {
-        if (!this._connection.canControl)
-            return false;
-        if (this._pendingOp)
-            return true;
+        if (!this._connection.canControl) return false;
+        if (this._pendingOp) return true;
         const mode = this.controlMode();
-        if (mode === 'service')
-            return this._svcActive === 'inactive' || this._svcActive === 'deactivating';
+        if (mode === 'service') return this._svcActive === 'inactive' || this._svcActive === 'deactivating';
         return this._manualStopped && !this._connection.client.online;
     }
 
@@ -86,10 +82,8 @@ export class GatewayLifecycle {
 
     /** The Stop/Start menu entry right now: {label, action}, label null = hidden. */
     menuAction() {
-        if (this._pendingOp === 'stop')
-            return {label: _('Stopping gateway…'), action: null};
-        if (this._pendingOp === 'start')
-            return {label: _('Starting gateway…'), action: null};
+        if (this._pendingOp === 'stop') return {label: _('Stopping gateway…'), action: null};
+        if (this._pendingOp === 'start') return {label: _('Starting gateway…'), action: null};
         const mode = this.controlMode();
         if (mode === 'service') {
             switch (this._svcActive) {
@@ -101,7 +95,7 @@ export class GatewayLifecycle {
                 case 'active':
                 case 'activating':
                 case 'reloading':
-                // Stop also breaks an auto-restart crash loop.
+                    // Stop also breaks an auto-restart crash loop.
                     return {label: _('Stop gateway'), action: 'stop'};
                 default:
                     return {label: null, action: null};
@@ -122,11 +116,9 @@ export class GatewayLifecycle {
     }
 
     onOnline(online) {
-        if (!online)
-            return;
+        if (!online) return;
         this._manualStopped = false;
-        if (this._pendingOp === 'start' || this._pendingOp === 'restart')
-            this._finishOp();
+        if (this._pendingOp === 'start' || this._pendingOp === 'restart') this._finishOp();
     }
 
     /** Re-read the service state in the background. */
@@ -149,21 +141,18 @@ export class GatewayLifecycle {
             active = await this._service.activeState();
             port = active === null ? null : await this._service.port();
         } catch (e) {
-            if (isCancelled(e))
-                throw e;
+            if (isCancelled(e)) throw e;
             logError(e, 'kiro-crew: reading gateway service state failed');
         }
         // The user switched profiles while this was in flight.
-        if (conn.profile.id !== id)
-            return;
+        if (conn.profile.id !== id) return;
         this._svcActive = active;
         this._svcPort = port;
         if (this.canStart()) {
             // Hold the socket closed while the gateway is down on purpose, and
             // reconnect when it was started elsewhere (e.g. systemctl).
             const down = active === 'inactive' || active === 'deactivating';
-            if (down && this._pendingOp !== 'start')
-                conn.client.pause();
+            if (down && this._pendingOp !== 'start') conn.client.pause();
             else if (!down && active !== 'failed' && conn.client.paused && this._pendingOp !== 'stop')
                 conn.client.resume();
         }
@@ -171,19 +160,15 @@ export class GatewayLifecycle {
     }
 
     async stop() {
-        if (this._pendingOp)
-            return;
+        if (this._pendingOp) return;
         const conn = this._connection;
         const mode = this.controlMode();
         this._pendingOp = 'stop';
         this._onChanged();
         try {
-            if (mode === 'service')
-                await this._service.stop();
-            else if (await conn.shutdownLocal())
-                this._manualStopped = true;
-            else
-                throw new Error(_('The gateway did not accept the shutdown request.'));
+            if (mode === 'service') await this._service.stop();
+            else if (await conn.shutdownLocal()) this._manualStopped = true;
+            else throw new Error(_('The gateway did not accept the shutdown request.'));
         } catch (e) {
             this._failOp(e, _('Could not stop the gateway'));
             return;
@@ -193,8 +178,7 @@ export class GatewayLifecycle {
     }
 
     async start() {
-        if (this._pendingOp)
-            return;
+        if (this._pendingOp) return;
         const conn = this._connection;
         this._pendingOp = 'start';
         this._onChanged();
@@ -212,8 +196,7 @@ export class GatewayLifecycle {
 
     /** Restart in place through the gateway's own API (any layout). */
     async restart() {
-        if (this._pendingOp)
-            return;
+        if (this._pendingOp) return;
         const client = this._connection.client;
         this._pendingOp = 'restart';
         this._onChanged();
@@ -225,8 +208,10 @@ export class GatewayLifecycle {
             return;
         }
         if (!accepted) {
-            this._failOp(new Error(_('The gateway did not accept the restart request.')),
-                _('Could not restart the gateway'));
+            this._failOp(
+                new Error(_('The gateway did not accept the restart request.')),
+                _('Could not restart the gateway')
+            );
             return;
         }
         client.reconnectNow();
@@ -234,13 +219,11 @@ export class GatewayLifecycle {
     }
 
     _failOp(error, title) {
-        if (isCancelled(error))
-            return;
+        if (isCancelled(error)) return;
         this._pendingOp = null;
         this._onChanged();
         // A dismissed polkit prompt is the user's choice, not an error.
-        if (isAuthDenied(error))
-            return;
+        if (isAuthDenied(error)) return;
         logError(error, `kiro-crew: ${title}`);
         this._notifier.notify(title, error.message);
     }
@@ -252,17 +235,17 @@ export class GatewayLifecycle {
         this._watchId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, WATCH_INTERVAL_S, () => {
             elapsed += WATCH_INTERVAL_S;
             // A service read can take longer than a tick; never stack them.
-            if (this._watchBusy)
-                return GLib.SOURCE_CONTINUE;
+            if (this._watchBusy) return GLib.SOURCE_CONTINUE;
             this._watchBusy = true;
-            this._refresh().then(() => {
-                this._watchBusy = false;
-                if (this._watchId && (done() || elapsed >= timeoutS))
-                    this._finishOp();
-            }).catch(e => {
-                this._watchBusy = false;
-                logUnlessCancelled(e, 'reading gateway service state failed');
-            });
+            this._refresh()
+                .then(() => {
+                    this._watchBusy = false;
+                    if (this._watchId && (done() || elapsed >= timeoutS)) this._finishOp();
+                })
+                .catch(e => {
+                    this._watchBusy = false;
+                    logUnlessCancelled(e, 'reading gateway service state failed');
+                });
             return GLib.SOURCE_CONTINUE;
         });
     }

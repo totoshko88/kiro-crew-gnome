@@ -21,30 +21,22 @@ export class IconAnimator {
 
     /** Animate the transition between two indicator states. */
     transition(prev, next) {
-        if (!this._actor || prev === next)
-            return;
-        if (next === 'busy')
-            this._float();
-        else if (next === 'attention')
-            this._hop(4, 2);
-        else if (RED.has(next) && !RED.has(prev))
-            this._shake();
-        else if (next === 'idle' && prev === 'busy')
-            this._hop(2, 1);
-        else
-            this.stop();
+        if (!this._actor || prev === next) return;
+        if (next === 'busy') this._float();
+        else if (next === 'attention') this._hop(4, 2);
+        else if (RED.has(next) && !RED.has(prev)) this._shake();
+        else if (next === 'idle' && prev === 'busy') this._hop(2, 1);
+        else this.stop();
     }
 
     _begin() {
         this.stop();
-        if (!St.Settings.get().enable_animations)
-            return 0;
+        if (!St.Settings.get().enable_animations) return 0;
         return this._gen;
     }
 
     _float() {
-        if (!this._begin())
-            return;
+        if (!this._begin()) return;
         // autoReverse with an odd repeat count ends at rest.
         this._actor.ease({
             translation_y: -2,
@@ -56,8 +48,7 @@ export class IconAnimator {
     }
 
     _hop(height, times) {
-        if (!this._begin())
-            return;
+        if (!this._begin()) return;
         this._actor.ease({
             translation_y: -height,
             duration: 140,
@@ -69,12 +60,10 @@ export class IconAnimator {
 
     _shake() {
         const gen = this._begin();
-        if (!gen)
-            return;
+        if (!gen) return;
         const steps = [-12, 10, -8, 6, -3, 0];
         const next = i => {
-            if (gen !== this._gen || !this._actor || i >= steps.length)
-                return;
+            if (gen !== this._gen || !this._actor || i >= steps.length) return;
             this._actor.ease({
                 rotation_angle_z: steps[i],
                 duration: 70,
@@ -89,8 +78,7 @@ export class IconAnimator {
     stop() {
         // Never 0, which _begin() returns for "animations off".
         this._gen = this._gen + 1 || 1;
-        if (!this._actor)
-            return;
+        if (!this._actor) return;
         this._actor.remove_all_transitions();
         this._actor.translation_y = 0;
         this._actor.rotation_angle_z = 0;

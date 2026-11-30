@@ -3,7 +3,11 @@
 import GLib from 'gi://GLib';
 
 import {
-    normalizeProfile, serializeProfile, profilesFromLegacy, findActive, defaultLocalProfile
+    normalizeProfile,
+    serializeProfile,
+    profilesFromLegacy,
+    findActive,
+    defaultLocalProfile
 } from './profiles.js';
 
 export function readProfiles(settings) {
@@ -15,8 +19,7 @@ export function writeProfiles(settings, profiles) {
 }
 
 export function readActiveProfile(settings) {
-    return findActive(readProfiles(settings), settings.get_string('active-profile')) ??
-        defaultLocalProfile();
+    return findActive(readProfiles(settings), settings.get_string('active-profile')) ?? defaultLocalProfile();
 }
 
 /**
@@ -28,8 +31,11 @@ export function migrateLegacyProfiles(settings) {
         clearLegacyKeys(settings);
         return;
     }
-    const {profiles, activeId} = profilesFromLegacy(settings.get_string('endpoint'),
-        settings.get_strv('endpoints'), settings.get_string('token'));
+    const {profiles, activeId} = profilesFromLegacy(
+        settings.get_string('endpoint'),
+        settings.get_strv('endpoints'),
+        settings.get_string('token')
+    );
     writeProfiles(settings, profiles);
     settings.set_string('active-profile', activeId);
     // Profiles own the connection now; drop the 0.1.2 keys so a stale endpoint
@@ -50,8 +56,7 @@ function clearLegacyKeys(settings) {
     for (const key of ['endpoint', 'endpoints', 'token']) {
         const current = settings.get_value(key);
         const fallback = settings.get_default_value(key);
-        if (fallback !== null && !current.equal(fallback))
-            settings.reset(key);
+        if (fallback !== null && !current.equal(fallback)) settings.reset(key);
     }
 }
 
@@ -67,15 +72,17 @@ function clearLegacyKeys(settings) {
 export function pruneRemoteProfiles(settings) {
     const raw = settings.get_value('profiles').deepUnpack();
     const isRemote = p => {
-        const host = String(p.host ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
-        const nonLoopback = host && host !== 'localhost' && host !== '::1' &&
-            !/^127(\.\d{1,3}){3}$/.test(host);
+        const host = String(p.host ?? '')
+            .trim()
+            .toLowerCase()
+            .replace(/^\[|\]$/g, '');
+        const nonLoopback =
+            host && host !== 'localhost' && host !== '::1' && !/^127(\.\d{1,3}){3}$/.test(host);
         return String(p.kind ?? '').trim() === 'remote' || nonLoopback;
     };
     const kept = raw.filter(p => !isRemote(p));
     const removed = raw.length - kept.length;
-    if (removed === 0)
-        return 0;
+    if (removed === 0) return 0;
     const profiles = (kept.length ? kept : [defaultLocalProfile()]).map(normalizeProfile);
     writeProfiles(settings, profiles);
     if (!profiles.some(p => p.id === settings.get_string('active-profile')))

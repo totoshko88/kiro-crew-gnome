@@ -19,9 +19,10 @@ import GLib from 'gi://GLib';
 
 /** Decode a base64url string to bytes, or null when it is not valid base64url. */
 function b64urlToBytes(segment) {
-    const s = String(segment ?? '').replace(/-/g, '+').replace(/_/g, '/');
-    if (!/^[A-Za-z0-9+/]*$/.test(s))
-        return null;
+    const s = String(segment ?? '')
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+    if (!/^[A-Za-z0-9+/]*$/.test(s)) return null;
     const padded = s + '='.repeat((4 - (s.length % 4)) % 4);
     try {
         const bytes = GLib.base64_decode(padded);
@@ -38,11 +39,9 @@ function b64urlToBytes(segment) {
  */
 export function tokenClaims(token) {
     const segment = String(token ?? '').split('.')[0];
-    if (!segment)
-        return null;
+    if (!segment) return null;
     const bytes = b64urlToBytes(segment);
-    if (!bytes)
-        return null;
+    if (!bytes) return null;
     try {
         const obj = JSON.parse(new TextDecoder('utf-8').decode(bytes));
         return obj && typeof obj === 'object' ? obj : null;
@@ -54,10 +53,8 @@ export function tokenClaims(token) {
 /** A numeric claim in epoch SECONDS, or null. Accepts a number or a numeric string. */
 function epochClaim(claims, key) {
     const v = claims?.[key];
-    if (typeof v === 'number' && Number.isFinite(v))
-        return v;
-    if (typeof v === 'string' && v && Number.isFinite(Number(v)))
-        return Number(v);
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v === 'string' && v && Number.isFinite(Number(v))) return Number(v);
     return null;
 }
 
@@ -79,8 +76,7 @@ export function tokenSessionExp(token) {
  */
 export function secondsUntilExp(token, nowMs) {
     const exp = tokenExp(token);
-    if (exp === null)
-        return null;
+    if (exp === null) return null;
     return exp - Math.floor(nowMs / 1000);
 }
 
@@ -93,7 +89,6 @@ export function secondsUntilExp(token, nowMs) {
  */
 export function refreshDelaySecs(token, nowMs, {lead = 30, floor = 5, max = 3600} = {}) {
     const left = secondsUntilExp(token, nowMs);
-    if (left === null)
-        return max;
+    if (left === null) return max;
     return Math.min(max, Math.max(floor, left - lead));
 }

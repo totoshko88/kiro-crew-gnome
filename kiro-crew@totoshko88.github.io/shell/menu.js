@@ -60,8 +60,7 @@ export class IndicatorMenu {
         addItem(menu, _('Settings'), () => actions.settings());
 
         this._openStateId = menu.connect('open-state-changed', (_m, open) => {
-            if (open)
-                actions.opened();
+            if (open) actions.opened();
         });
     }
 
@@ -77,8 +76,7 @@ export class IndicatorMenu {
         this._profiles.menu.removeAll();
         for (const p of profiles) {
             const item = new PopupMenu.PopupMenuItem(p.name);
-            if (p.id === activeId)
-                item.setOrnament(PopupMenu.Ornament.CHECK);
+            if (p.id === activeId) item.setOrnament(PopupMenu.Ornament.CHECK);
             item.connect('activate', () => this._selectProfile(p.id));
             this._profiles.menu.addMenuItem(item);
         }
@@ -94,7 +92,11 @@ export class IndicatorMenu {
     /** @param {{label: ?string, action: ?string}} entry label null hides it */
     setGatewayItem({label, action}) {
         this._gatewayAction = action;
-        this._setEntry(this._gatewayItem, {visible: label !== null, label: label ?? '', sensitive: action !== null});
+        this._setEntry(this._gatewayItem, {
+            visible: label !== null,
+            label: label ?? '',
+            sensitive: action !== null
+        });
     }
 
     setRestartItem(entry) {
@@ -118,8 +120,7 @@ export class IndicatorMenu {
         this._sessions.removeAll();
         for (const {text, hint} of lines) {
             const item = new PopupMenu.PopupMenuItem(text, {reactive: false});
-            if (hint)
-                item.label.add_style_class_name('kiro-crew-hint');
+            if (hint) item.label.add_style_class_name('kiro-crew-hint');
             this._sessions.addMenuItem(item);
         }
     }
@@ -133,23 +134,26 @@ export class IndicatorMenu {
             // the hint and the dot both sit at the right edge.
             const hint = HINT_TEXT[row.hint];
             if (hint) {
-                item.add_child(new St.Label({
-                    text: hint(),
-                    style_class: 'kiro-crew-hint kiro-crew-row-hint',
-                    x_align: Clutter.ActorAlign.END,
-                    x_expand: true,
-                    y_align: Clutter.ActorAlign.CENTER
-                }));
+                item.add_child(
+                    new St.Label({
+                        text: hint(),
+                        style_class: 'kiro-crew-hint kiro-crew-row-hint',
+                        x_align: Clutter.ActorAlign.END,
+                        x_expand: true,
+                        y_align: Clutter.ActorAlign.CENTER
+                    })
+                );
             }
-            item.add_child(new St.Icon({
-                icon_name: 'media-record-symbolic',
-                style_class: DOT_CLASS[row.state] ?? DOT_CLASS.idle,
-                icon_size: 10,
-                x_align: Clutter.ActorAlign.END,
-                x_expand: !hint
-            }));
-            if (noWrap)
-                item.label.clutter_text.set_line_wrap(false);
+            item.add_child(
+                new St.Icon({
+                    icon_name: 'media-record-symbolic',
+                    style_class: DOT_CLASS[row.state] ?? DOT_CLASS.idle,
+                    icon_size: 10,
+                    x_align: Clutter.ActorAlign.END,
+                    x_expand: !hint
+                })
+            );
+            if (noWrap) item.label.clutter_text.set_line_wrap(false);
             item.connect('activate', () => onActivate(row.key));
             this._sessions.addMenuItem(item);
         }

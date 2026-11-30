@@ -22,7 +22,13 @@ import {UpdateManager} from './updates.js';
 import {logUnlessCancelled} from '../lib/cancel.js';
 import {pruneRemoteProfiles} from '../lib/profileStore.js';
 import {
-    STATE, ICON_NAME, STYLE_CLASS, aggregateState, targetSlotKey, activeSessionCount, menuRows
+    STATE,
+    ICON_NAME,
+    STYLE_CLASS,
+    aggregateState,
+    targetSlotKey,
+    activeSessionCount,
+    menuRows
 } from '../lib/state.js';
 
 // Opacity of the panel icon while the gateway is stopped on purpose (0-255).
@@ -39,13 +45,20 @@ const APPROVAL_CHANNEL = 'system.approval';
 
 function stateLabel(state) {
     switch (state) {
-        case STATE.STOPPED: return _('Gateway stopped');
-        case STATE.OFFLINE: return _('Gateway offline');
-        case STATE.AUTH: return _('Token expired — update in Settings');
-        case STATE.ERROR: return _('Problem — attention needed');
-        case STATE.ATTENTION: return _('Waiting for you');
-        case STATE.BUSY: return _('Working…');
-        default: return _('Idle');
+        case STATE.STOPPED:
+            return _('Gateway stopped');
+        case STATE.OFFLINE:
+            return _('Gateway offline');
+        case STATE.AUTH:
+            return _('Token expired — update in Settings');
+        case STATE.ERROR:
+            return _('Problem — attention needed');
+        case STATE.ATTENTION:
+            return _('Waiting for you');
+        case STATE.BUSY:
+            return _('Working…');
+        default:
+            return _('Idle');
     }
 }
 
@@ -68,8 +81,7 @@ export class Indicator {
         this._animator = new IconAnimator(this._icon);
         // Left click opens the session that needs you; the menu is on right click.
         this._buttonPressId = this.button.connect('button-press-event', (_a, event) => {
-            if (event.get_button() !== Clutter.BUTTON_PRIMARY)
-                return Clutter.EVENT_PROPAGATE;
+            if (event.get_button() !== Clutter.BUTTON_PRIMARY) return Clutter.EVENT_PROPAGATE;
             this._openTarget();
             return Clutter.EVENT_STOP;
         });
@@ -156,13 +168,15 @@ export class Indicator {
      * refusal can notify again.
      */
     _onMintRefused(_code) {
-        if (this._mintRefusedNotified)
-            return;
+        if (this._mintRefusedNotified) return;
         this._mintRefusedNotified = true;
         this._notifier.notify(
             _('Kiro Crew needs a fresh sign-in'),
-            _('The gateway wouldn’t issue a token to the extension. Open the dashboard to sign in, then come back.'),
-            () => this._openUrl(this._connection.pageUrl('/')));
+            _(
+                'The gateway wouldn’t issue a token to the extension. Open the dashboard to sign in, then come back.'
+            ),
+            () => this._openUrl(this._connection.pageUrl('/'))
+        );
     }
 
     /**
@@ -173,33 +187,30 @@ export class Indicator {
      */
     _pruneRemoteProfiles() {
         const removed = pruneRemoteProfiles(this._settings);
-        if (removed === 0)
-            return;
+        if (removed === 0) return;
         this._notifier.notify(
             _('Remote profiles moved to the dashboard'),
             ngettext(
                 'Removed %d remote profile. Connect remote machines in the Kiro Crew dashboard under Settings → Remote Crew.',
                 'Removed %d remote profiles. Connect remote machines in the Kiro Crew dashboard under Settings → Remote Crew.',
-                removed).replace('%d', String(removed)));
+                removed
+            ).replace('%d', String(removed))
+        );
     }
 
     _onSlots(slots) {
         this._slots = slots;
         this._recompute();
-        if (this._menu.isOpen)
-            this._refreshSessions();
+        if (this._menu.isOpen) this._refreshSessions();
     }
 
     _onOnline(online) {
         this._lifecycle.onOnline(online);
-        if (online)
-            this._mintRefusedNotified = false;
-        if (!online)
-            this._slots = [];
+        if (online) this._mintRefusedNotified = false;
+        if (!online) this._slots = [];
         this._recompute();
         this._renderSessions([]);
-        if (online)
-            this._refreshSessions();
+        if (online) this._refreshSessions();
         this._lifecycle.refresh();
     }
 
@@ -210,8 +221,7 @@ export class Indicator {
      * session, so it does not turn the ghost red.
      */
     _onNotification(note) {
-        if (note.priority !== 'critical' || note.silenced)
-            return;
+        if (note.priority !== 'critical' || note.silenced) return;
         if (note.channel !== APPROVAL_CHANNEL) {
             this._criticalNotice = true;
             this._recompute();
@@ -230,10 +240,15 @@ export class Indicator {
      * extension never changes.
      */
     _ackNotification(ts, profileId) {
-        if (typeof ts !== 'string' || !ts || !this._connection.canControl ||
-            this._connection.profile.id !== profileId)
+        if (
+            typeof ts !== 'string' ||
+            !ts ||
+            !this._connection.canControl ||
+            this._connection.profile.id !== profileId
+        )
             return;
-        this._connection.client.ackNotification(ts)
+        this._connection.client
+            .ackNotification(ts)
             .catch(e => logUnlessCancelled(e, 'marking a notification read failed'));
     }
 
@@ -249,14 +264,12 @@ export class Indicator {
             stopped: this._lifecycle.isStopped()
         });
         // Healthy slots again: the last critical notice no longer applies.
-        if (next === STATE.IDLE || next === STATE.BUSY)
-            this._criticalNotice = false;
+        if (next === STATE.IDLE || next === STATE.BUSY) this._criticalNotice = false;
         this._state = next;
         this._icon.gicon = this._gicon(ICON_NAME[next]);
         this._icon.style_class = STYLE_CLASS[next];
         this._icon.opacity = next === STATE.STOPPED ? STOPPED_OPACITY : 255;
-        if (prev !== next)
-            this._animator.transition(prev, next);
+        if (prev !== next) this._animator.transition(prev, next);
         this._updateHeader();
         this._updateControls();
         if (prev !== next && (prev === STATE.STOPPED || next === STATE.STOPPED) && this._menu.isOpen)
@@ -299,21 +312,17 @@ export class Indicator {
 
     /** Has a current token rejection outlasted its transient grace window? */
     _authGracePassed() {
-        if (!this._authErrorSince)
-            return false;
+        if (!this._authErrorSince) return false;
         return GLib.get_monotonic_time() - this._authErrorSince >= AUTH_GRACE_S * GLib.USEC_PER_SEC;
     }
 
     _headerLabel() {
-        if (this._state === STATE.STOPPED && this._lifecycle.starting)
-            return _('Starting gateway…');
-        if (this._state === STATE.STOPPED && this._lifecycle.stopping)
-            return _('Stopping gateway…');
+        if (this._state === STATE.STOPPED && this._lifecycle.starting) return _('Starting gateway…');
+        if (this._state === STATE.STOPPED && this._lifecycle.stopping) return _('Stopping gateway…');
         // A fresh token rejection is usually transient — a gateway restart, or
         // the brief window while the session cookie re-exchanges. Read it as a
         // reconnect until it has clearly persisted, then name it plainly.
-        if (this._state === STATE.AUTH && !this._authGracePassed())
-            return _('Reconnecting…');
+        if (this._state === STATE.AUTH && !this._authGracePassed()) return _('Reconnecting…');
         return stateLabel(this._state);
     }
 
@@ -347,7 +356,8 @@ export class Indicator {
             return;
         }
         const preview = this._settings.get_boolean('show-previews');
-        this._connection.client.fetchSessions(this._settings.get_int('max-sessions'), preview)
+        this._connection.client
+            .fetchSessions(this._settings.get_int('max-sessions'), preview)
             .then(data => this._renderSessions(data?.sessions ?? []))
             .catch(e => logUnlessCancelled(e, 'fetching sessions failed'));
     }
@@ -371,8 +381,9 @@ export class Indicator {
             this._menu.showInfo([{text: _('No recent sessions')}]);
             return;
         }
-        this._menu.showSessions(rows, this._settings.get_boolean('show-previews'),
-            key => this._openUrl(this._connection.sessionUrl(key)));
+        this._menu.showSessions(rows, this._settings.get_boolean('show-previews'), key =>
+            this._openUrl(this._connection.sessionUrl(key))
+        );
     }
 
     // ---- gateway actions -------------------------------------------------
@@ -382,21 +393,24 @@ export class Indicator {
             this._lifecycle.start();
             return;
         }
-        if (action !== 'stop')
-            return;
+        if (action !== 'stop') return;
         const n = this._busySessions();
         if (n === 0) {
             this._lifecycle.stop();
             return;
         }
-        this._confirmation.ask({
-            title: _('Stop the Kiro Crew gateway?'),
-            description: ngettext(
-                '%d session is still working. Stopping the gateway interrupts it.',
-                '%d sessions are still working. Stopping the gateway interrupts them.',
-                n).replace('%d', String(n)),
-            actionLabel: _('Stop')
-        }, () => this._lifecycle.stop());
+        this._confirmation.ask(
+            {
+                title: _('Stop the Kiro Crew gateway?'),
+                description: ngettext(
+                    '%d session is still working. Stopping the gateway interrupts it.',
+                    '%d sessions are still working. Stopping the gateway interrupts them.',
+                    n
+                ).replace('%d', String(n)),
+                actionLabel: _('Stop')
+            },
+            () => this._lifecycle.stop()
+        );
     }
 
     _confirmRestart() {
@@ -405,14 +419,18 @@ export class Indicator {
             this._lifecycle.restart();
             return;
         }
-        this._confirmation.ask({
-            title: _('Restart the Kiro Crew gateway?'),
-            description: ngettext(
-                '%d session is still working. Restarting the gateway interrupts it.',
-                '%d sessions are still working. Restarting the gateway interrupts them.',
-                n).replace('%d', String(n)),
-            actionLabel: _('Restart')
-        }, () => this._lifecycle.restart());
+        this._confirmation.ask(
+            {
+                title: _('Restart the Kiro Crew gateway?'),
+                description: ngettext(
+                    '%d session is still working. Restarting the gateway interrupts it.',
+                    '%d sessions are still working. Restarting the gateway interrupts them.',
+                    n
+                ).replace('%d', String(n)),
+                actionLabel: _('Restart')
+            },
+            () => this._lifecycle.restart()
+        );
     }
 
     _busySessions() {
@@ -438,10 +456,8 @@ export class Indicator {
         const app = browser ? Shell.AppSystem.get_default().lookup_app(browser) : null;
         const context = global.create_app_launch_context(0, -1);
         try {
-            if (app)
-                app.get_app_info().launch_uris([url], context);
-            else
-                Gio.AppInfo.launch_default_for_uri(url, context);
+            if (app) app.get_app_info().launch_uris([url], context);
+            else Gio.AppInfo.launch_default_for_uri(url, context);
         } catch (e) {
             logError(e, 'kiro-crew: failed to open URL');
         }
@@ -450,7 +466,9 @@ export class Indicator {
     _gicon(name) {
         let icon = this._giconCache.get(name);
         if (!icon) {
-            icon = Gio.icon_new_for_string(this._ext.dir.get_child('icons').get_child(`${name}.svg`).get_path());
+            icon = Gio.icon_new_for_string(
+                this._ext.dir.get_child('icons').get_child(`${name}.svg`).get_path()
+            );
             this._giconCache.set(name, icon);
         }
         return icon;
@@ -460,11 +478,14 @@ export class Indicator {
 
     _startPoll() {
         this._stopPoll();
-        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
-            Math.max(1, this._settings.get_int('poll-interval')), () => {
+        this._pollId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT,
+            Math.max(1, this._settings.get_int('poll-interval')),
+            () => {
                 this._poll();
                 return GLib.SOURCE_CONTINUE;
-            });
+            }
+        );
     }
 
     _stopPoll() {
@@ -481,20 +502,17 @@ export class Indicator {
      */
     _poll() {
         const client = this._connection.client;
-        if (client.online)
-            return;
-        if (this._connection.canControl)
-            this._lifecycle.refresh();
-        if (this._lifecycle.pendingOp)
-            return;
-        client.fetchStatus().then(status => {
-            if (!status || this._lifecycle.pendingOp)
-                return;
-            if (client.paused)
-                client.resume();
-            else
-                client.reconnectNow();
-        }).catch(e => logUnlessCancelled(e, 'status poll failed'));
+        if (client.online) return;
+        if (this._connection.canControl) this._lifecycle.refresh();
+        if (this._lifecycle.pendingOp) return;
+        client
+            .fetchStatus()
+            .then(status => {
+                if (!status || this._lifecycle.pendingOp) return;
+                if (client.paused) client.resume();
+                else client.reconnectNow();
+            })
+            .catch(e => logUnlessCancelled(e, 'status poll failed'));
     }
 
     destroy() {

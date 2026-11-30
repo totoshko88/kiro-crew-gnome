@@ -3,13 +3,10 @@
 
 import GLib from 'gi://GLib';
 
-const here = GLib.path_get_dirname(
-    import.meta.url.replace('file://', ''));
+const here = GLib.path_get_dirname(import.meta.url.replace('file://', ''));
 const tokenUrl = `file://${here}/../kiro-crew@totoshko88.github.io/lib/token.js`;
 
-const {
-    tokenClaims, tokenExp, tokenSessionExp, secondsUntilExp, refreshDelaySecs
-} = await import(tokenUrl);
+const {tokenClaims, tokenExp, tokenSessionExp, secondsUntilExp, refreshDelaySecs} = await import(tokenUrl);
 
 let fail = 0;
 function eq(got, want, msg) {
@@ -62,8 +59,11 @@ eq(refreshDelaySecs(tok, now * 1000, {lead: 30, floor: 5, max: 3600}), 270, 'lea
 eq(refreshDelaySecs(tok, (now + 290) * 1000, {lead: 30, floor: 5, max: 3600}), 5, 'floor near exp');
 eq(refreshDelaySecs(tok, (now + 1000) * 1000, {lead: 30, floor: 5, max: 3600}), 5, 'floor past exp');
 // Far-off or unreadable exp: clamp to max.
-eq(refreshDelaySecs(mkToken({exp: now + 100000}), now * 1000, {lead: 30, floor: 5, max: 3600}),
-    3600, 'clamp to max for far exp');
+eq(
+    refreshDelaySecs(mkToken({exp: now + 100000}), now * 1000, {lead: 30, floor: 5, max: 3600}),
+    3600,
+    'clamp to max for far exp'
+);
 eq(refreshDelaySecs('unreadable', now * 1000, {max: 3600}), 3600, 'no exp -> max');
 
 if (fail) {

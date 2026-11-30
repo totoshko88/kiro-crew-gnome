@@ -28,12 +28,13 @@ const AUTH_CALL_TIMEOUT_MS = 120000;
 
 /** Did the user dismiss the polkit prompt, or was the request refused? */
 export function isAuthDenied(error) {
-    if (!(error instanceof GLib.Error))
-        return false;
+    if (!(error instanceof GLib.Error)) return false;
     const name = Gio.DBusError.get_remote_error(error) ?? '';
-    return name === 'org.freedesktop.DBus.Error.AccessDenied' ||
+    return (
+        name === 'org.freedesktop.DBus.Error.AccessDenied' ||
         name === 'org.freedesktop.DBus.Error.InteractiveAuthorizationRequired' ||
-        error.matches(Gio.DBusError, Gio.DBusError.ACCESS_DENIED);
+        error.matches(Gio.DBusError, Gio.DBusError.ACCESS_DENIED)
+    );
 }
 
 export class GatewayService {
@@ -51,13 +52,11 @@ export class GatewayService {
 
     /** ActiveState of the unit ("active", "inactive", …), or null if there is none. */
     async activeState() {
-        if (!await this._ensureDetected())
-            return null;
+        if (!(await this._ensureDetected())) return null;
         try {
             return await this._unitProperty(SD_UNIT, 'ActiveState');
         } catch (e) {
-            if (isCancelled(e))
-                throw e;
+            if (isCancelled(e)) throw e;
             // Uninstalled since: look again next time.
             this._forget();
             return null;
@@ -66,14 +65,12 @@ export class GatewayService {
 
     /** Port the unit's gateway listens on (KIROCREW_PORT as systemd resolves it). */
     async port() {
-        if (!await this._ensureDetected())
-            return null;
+        if (!(await this._ensureDetected())) return null;
         let environment = [];
         try {
             environment = await this._unitProperty(SD_SERVICE, 'Environment');
         } catch (e) {
-            if (isCancelled(e))
-                throw e;
+            if (isCancelled(e)) throw e;
         }
         return unitPort(environment, await this._readEnvFile());
     }
@@ -87,15 +84,27 @@ export class GatewayService {
     }
 
     async _job(method) {
-        if (!await this._ensureDetected())
-            throw new Error('kirocrew.service is not installed');
-        await this._call(this._conn, SD_PATH, SD_MANAGER, method,
-            new GLib.Variant('(ss)', [UNIT_NAME, 'replace']), '(o)', true);
+        if (!(await this._ensureDetected())) throw new Error('kirocrew.service is not installed');
+        await this._call(
+            this._conn,
+            SD_PATH,
+            SD_MANAGER,
+            method,
+            new GLib.Variant('(ss)', [UNIT_NAME, 'replace']),
+            '(o)',
+            true
+        );
     }
 
     _call(conn, path, iface, method, params, replyType, interactive = false) {
         return new Promise((resolve, reject) => {
-            conn.call(SD_DEST, path, iface, method, params, new GLib.VariantType(replyType),
+            conn.call(
+                SD_DEST,
+                path,
+                iface,
+                method,
+                params,
+                new GLib.VariantType(replyType),
                 interactive ? Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION : Gio.DBusCallFlags.NONE,
                 interactive ? AUTH_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS,
                 this._cancellable,
@@ -105,13 +114,20 @@ export class GatewayService {
                     } catch (e) {
                         reject(e);
                     }
-                });
+                }
+            );
         });
     }
 
     async _property(conn, path, iface, prop) {
-        const reply = await this._call(conn, path, 'org.freedesktop.DBus.Properties', 'Get',
-            new GLib.Variant('(ss)', [iface, prop]), '(v)');
+        const reply = await this._call(
+            conn,
+            path,
+            'org.freedesktop.DBus.Properties',
+            'Get',
+            new GLib.Variant('(ss)', [iface, prop]),
+            '(v)'
+        );
         return reply.recursiveUnpack()[0];
     }
 
@@ -121,8 +137,7 @@ export class GatewayService {
 
     /** One lookup at a time; resolves to whether a unit was found. */
     _ensureDetected() {
-        if (this._conn)
-            return Promise.resolve(true);
+        if (this._conn) return Promise.resolve(true);
         if (!this._detecting) {
             this._detecting = this._detect().finally(() => {
                 this._detecting = null;
@@ -140,16 +155,23 @@ export class GatewayService {
             try {
                 // The shell already holds both connections; this returns them.
                 const conn = await this._bus(bus);
-                const [path] = (await this._call(conn, SD_PATH, SD_MANAGER, 'LoadUnit',
-                    new GLib.Variant('(s)', [UNIT_NAME]), '(o)')).deepUnpack();
-                if (await this._property(conn, path, SD_UNIT, 'LoadState') === 'loaded') {
+                const [path] = (
+                    await this._call(
+                        conn,
+                        SD_PATH,
+                        SD_MANAGER,
+                        'LoadUnit',
+                        new GLib.Variant('(s)', [UNIT_NAME]),
+                        '(o)'
+                    )
+                ).deepUnpack();
+                if ((await this._property(conn, path, SD_UNIT, 'LoadState')) === 'loaded') {
                     this._conn = conn;
                     this._unitPath = path;
                     return true;
                 }
             } catch (e) {
-                if (isCancelled(e))
-                    throw e;
+                if (isCancelled(e)) throw e;
                 // No systemd on this bus: try the next one.
             }
         }
@@ -175,10 +197,8 @@ export class GatewayService {
                     const [, bytes] = f.load_contents_finish(res);
                     resolve(new TextDecoder('utf-8').decode(bytes));
                 } catch (e) {
-                    if (isCancelled(e))
-                        reject(e);
-                    else
-                        resolve('');
+                    if (isCancelled(e)) reject(e);
+                    else resolve('');
                 }
             });
         });
