@@ -4,3 +4,5 @@ schemas/gschemas.compiled
 node_modules/
 build/
 dist/
+__pycache__/
+*.pyc
