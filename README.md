@@ -4,7 +4,7 @@
 
 # Kiro Crew — command your crew from the GNOME top bar 👻
 
-[![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0) [![GNOME Shell](https://img.shields.io/badge/GNOME%20Shell-45--51-blue.svg)](https://www.gnome.org/) [![Version](https://img.shields.io/badge/version-0.1.7-green.svg)](CHANGELOG.md) [![CI](https://github.com/totoshko88/kiro-crew-gnome/actions/workflows/ci.yml/badge.svg)](https://github.com/totoshko88/kiro-crew-gnome/actions/workflows/ci.yml) [![Get it on GNOME Extensions](https://img.shields.io/badge/GNOME%20Extensions-Install-4A86CF?logo=gnome)](https://extensions.gnome.org/extension/11123/kiro-crew/)
+[![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0) [![GNOME Shell](https://img.shields.io/badge/GNOME%20Shell-45--51-blue.svg)](https://www.gnome.org/) [![Version](https://img.shields.io/badge/version-0.1.8-green.svg)](CHANGELOG.md) [![CI](https://github.com/totoshko88/kiro-crew-gnome/actions/workflows/ci.yml/badge.svg)](https://github.com/totoshko88/kiro-crew-gnome/actions/workflows/ci.yml) [![Get it on GNOME Extensions](https://img.shields.io/badge/GNOME%20Extensions-Install-4A86CF?logo=gnome)](https://extensions.gnome.org/extension/11123/kiro-crew/)
 
 **Your AI crew is working right now — do you know what it's doing?**
 
@@ -115,7 +115,15 @@ That's it. On a normal local setup the extension **fetches its own access token*
   compaction; waiting = a question, a tool approval or an MCP sign-in in
   `mcp_report.awaiting_auth`; error = MCP servers in `mcp_report.failed`),
   then all slots are
-  folded into one indicator state (`lib/state.js`).
+  folded into one indicator state (`lib/state.js`). A conductor's workers are
+  matched to it through `parent` / `created_by`, so each shows its own status
+  and the conductor's row rolls them up. A conductor's `crew_work` ledger
+  (`conductor_looping`, items waiting on you) counts too.
+- **Notifications** — slot-based approval notices (`pending_approval_info`
+  names the command) plus the `notification` frames that are critical or
+  default-priority, with their `actions` as buttons.
+- **Row details and credits** — `run_started_ts`, `unread_ts` / `unread_failed`,
+  `interrupted_by_sign_in`, and `GET /api/usage/kiro` for today's credits.
 - **Gateway profiles** — one profile per gateway on this computer, each with its own port and token. Switch between them from **Settings → Gateway profiles** or the menu's **Profile** submenu; the token always travels with its gateway. To reach a gateway on another machine, connect it in the Kiro Crew dashboard under **Settings → Remote Crew** — the gateway opens and keeps that connection itself (an SSH or AWS SSM tunnel), so the extension never spawns `ssh`, `sudo` or `curl`. See [Reaching a gateway on another machine](docs/USERGUIDE.md#reaching-a-gateway-on-another-machine).
 - **Gateway Stop / Start** — the only actions that change anything, and only
   when you pick them in the menu. A gateway installed with

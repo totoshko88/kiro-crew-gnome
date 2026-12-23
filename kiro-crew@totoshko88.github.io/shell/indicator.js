@@ -28,7 +28,12 @@ import {
     aggregateState,
     targetSlotKey,
     activeSessionCount,
-    menuRows
+    menuRows,
+    approvalInfo,
+    slotMuted,
+    creditsToday,
+    noteReachesDesktop,
+    noteActions
 } from '../lib/state.js';
 
 // Opacity of the panel icon while the gateway is stopped on purpose (0-255).
@@ -39,9 +44,6 @@ const STOPPED_OPACITY = 115;
 // window while the session cookie re-exchanges, clears well inside this; a
 // genuinely bad token outlasts it.
 const AUTH_GRACE_S = 12;
-
-// The notification channel of tool approval requests.
-const APPROVAL_CHANNEL = 'system.approval';
 
 function stateLabel(state) {
     switch (state) {
@@ -67,6 +69,8 @@ export class Indicator {
         this._ext = extension;
         this._settings = extension.getSettings();
         this._slots = [];
+        // Approval requests already announced; null until the first slots frame.
+        this._announcedApprovals = null;
         this._state = STATE.OFFLINE;
         this._criticalNotice = false;
         this._mintRefusedNotified = false;
@@ -115,6 +119,7 @@ export class Indicator {
             settings: () => this._ext.openPreferences(),
             opened: () => {
                 this._refreshSessions();
+                if (this._state !== STATE.STOPPED && this._connection.client.online) this._refreshUsage();
                 this._lifecycle.refresh();
             }
         });
@@ -200,6 +205,7 @@ export class Indicator {
 
     _onSlots(slots) {
         this._slots = slots;
+        this._announceApprovals(slots);
         this._recompute();
         if (this._menu.isOpen) this._refreshSessions();
     }
@@ -207,7 +213,10 @@ export class Indicator {
     _onOnline(online) {
         this._lifecycle.onOnline(online);
         if (online) this._mintRefusedNotified = false;
-        if (!online) this._slots = [];
+        if (!online) {
+            this._slots = [];
+            this._announcedApprovals = null;
+        }
         this._recompute();
         this._renderSessions([]);
         if (online) this._refreshSessions();
@@ -215,25 +224,60 @@ export class Indicator {
     }
 
     /**
-     * A note from the gateway's notification bus. Only critical ones reach
-     * the desktop, and a click opens the dashboard page the note links to.
-     * A tool approval is critical too, but it already shows as amber on its
-     * session, so it does not turn the ghost red.
+     * Tell the desktop what a new tool approval asks for. The gateway's own
+     * approval note only says that one is pending; the slot knows the command.
+     * Requests already pending when the connection opens, and chats the
+     * dashboard muted, stay quiet.
+     */
+    _announceApprovals(slots) {
+        const pending = new Map();
+        for (const slot of slots) {
+            const info = approvalInfo(slot);
+            if (info) pending.set(info.id, {slot, info});
+        }
+        const seen = this._announcedApprovals;
+        this._announcedApprovals = new Set(pending.keys());
+        if (seen === null) return;
+        for (const [id, {slot, info}] of pending) {
+            if (seen.has(id) || slotMuted(slot)) continue;
+            const title = info.irreversible
+                ? _('Irreversible command — approval needed')
+                : _('Approval needed');
+            const lines = [slot.title, info.tool.slice(0, 300), info.why.slice(0, 200)].filter(Boolean);
+            const key = slot.key;
+            const profileId = this._connection.profile.id;
+            this._notifier.notify(title, lines.join('\n'), () => {
+                if (this._connection.profile.id !== profileId) return;
+                this._openUrl(this._connection.sessionUrl(key));
+            });
+        }
+    }
+    /**
+     * A note from the gateway's notification bus (see noteReachesDesktop()
+     * for which ones show). A click, or a button the note carries, opens the
+     * dashboard page it links to. Only a critical note turns the ghost red.
      */
     _onNotification(note) {
-        if (note.priority !== 'critical' || note.silenced) return;
-        if (note.channel !== APPROVAL_CHANNEL) {
+        if (!noteReachesDesktop(note)) return;
+        if (note.priority === 'critical') {
             this._criticalNotice = true;
             this._recompute();
         }
         const path = typeof note.url === 'string' && note.url.startsWith('/') ? note.url : '/';
         const profileId = this._connection.profile.id;
-        this._notifier.notify(note.title || 'Kiro Crew', note.body || '', () => {
-            this._openUrl(this._connection.pageUrl(path));
+        const open = target => {
+            // A note belongs to the gateway that sent it.
+            if (this._connection.profile.id !== profileId) return;
+            this._openUrl(this._connection.pageUrl(target));
             this._ackNotification(note.ts, profileId);
-        });
+        };
+        this._notifier.notify(
+            note.title || 'Kiro Crew',
+            note.body || '',
+            () => open(path),
+            noteActions(note).map(a => ({label: a.label, callback: () => open(a.path)}))
+        );
     }
-
     /**
      * Mark a clicked note read in the dashboard's bell too. Only on the
      * gateway that sent it, and not on a read-only remote one, which the
@@ -350,9 +394,19 @@ export class Indicator {
 
     // ---- sessions --------------------------------------------------------
 
+    _refreshUsage() {
+        this._connection.client
+            .fetchUsage()
+            .then(data => {
+                const c = creditsToday(data);
+                this._menu.setUsage(c === null ? null : _('Credits today: %s').replace('%s', c.toFixed(1)));
+            })
+            .catch(e => logUnlessCancelled(e, 'fetching usage failed'));
+    }
     _refreshSessions() {
         if (this._state === STATE.STOPPED) {
             this._renderSessions([]);
+            this._menu.setUsage(null);
             return;
         }
         const preview = this._settings.get_boolean('show-previews');

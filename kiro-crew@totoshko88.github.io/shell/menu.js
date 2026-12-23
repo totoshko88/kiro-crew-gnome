@@ -15,9 +15,19 @@ const DOT_CLASS = {
 
 // Why a session waits on you, beside its dot (see slotHint() in lib/state.js).
 const HINT_TEXT = {
-    'mcp-auth': () => _('MCP sign-in needed')
+    'mcp-auth': () => _('MCP sign-in needed'),
+    'sign-in': () => _('Kiro sign-in needed')
 };
 
+/** "2 working, 1 waiting" for a conductor with active workers, else null. */
+function workersText(workers) {
+    if (!workers) return null;
+    const parts = [];
+    if (workers.error) parts.push(_('%d failed').replace('%d', String(workers.error)));
+    if (workers.attention) parts.push(_('%d waiting').replace('%d', String(workers.attention)));
+    if (workers.busy) parts.push(_('%d working').replace('%d', String(workers.busy)));
+    return parts.length > 0 ? parts.join(', ') : null;
+}
 function addItem(menu, label, onActivate) {
     const item = new PopupMenu.PopupMenuItem(label);
     item.connect('activate', onActivate);
@@ -42,6 +52,10 @@ export class IndicatorMenu {
 
         this._sessions = new PopupMenu.PopupMenuSection();
         menu.addMenuItem(this._sessions);
+        this._usageItem = new PopupMenu.PopupMenuItem('', {reactive: false});
+        this._usageItem.label.add_style_class_name('kiro-crew-hint');
+        this._usageItem.visible = false;
+        menu.addMenuItem(this._usageItem);
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._openItem = addItem(menu, _('Open dashboard'), () => actions.openDashboard());
@@ -115,6 +129,11 @@ export class IndicatorMenu {
         }
     }
 
+    /** @param {?string} text the credits line, or null to hide it */
+    setUsage(text) {
+        this._usageItem.visible = text !== null;
+        if (text !== null) this._usageItem.label.text = text;
+    }
     /** Replace the session list with informational lines. */
     showInfo(lines) {
         this._sessions.removeAll();
@@ -133,10 +152,15 @@ export class IndicatorMenu {
             // Whichever comes first after the title takes the free space, so
             // the hint and the dot both sit at the right edge.
             const hint = HINT_TEXT[row.hint];
-            if (hint) {
+            const side = hint
+                ? hint()
+                : row.unread === 'failed'
+                  ? _('Failed')
+                  : (workersText(row.workers) ?? row.elapsed);
+            if (side) {
                 item.add_child(
                     new St.Label({
-                        text: hint(),
+                        text: side,
                         style_class: 'kiro-crew-hint kiro-crew-row-hint',
                         x_align: Clutter.ActorAlign.END,
                         x_expand: true,
@@ -150,9 +174,12 @@ export class IndicatorMenu {
                     style_class: DOT_CLASS[row.state] ?? DOT_CLASS.idle,
                     icon_size: 10,
                     x_align: Clutter.ActorAlign.END,
-                    x_expand: !hint
+                    x_expand: !side
                 })
             );
+            // A worker sits under its conductor, one step in per level.
+            if (row.depth > 0) item.label.style = `margin-left: ${row.depth * 16}px;`;
+            if (row.unread) item.label.add_style_class_name('kiro-crew-unread');
             if (noWrap) item.label.clutter_text.set_line_wrap(false);
             item.connect('activate', () => onActivate(row.key));
             this._sessions.addMenuItem(item);

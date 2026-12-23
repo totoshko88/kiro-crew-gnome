@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.1.8] - 2026-12-23
+### Added
+- **Approval notifications show the command.** A new tool approval raises a desktop notification with the session title and the command it asks to run. A cloud command the gateway holds as irreversible is marked in the title. Chats muted in the dashboard stay quiet, and requests already pending when the extension connects are not announced.
+- **Menu rows show more.** A working session shows how long it has run, an unread session is bold, a session whose newest unread turn failed shows "Failed", and a session cut short by a lapsed Kiro sign-in shows "Kiro sign-in needed".
+- **Conductor mode.** A conductor's workers show their own status. Working or waiting workers (and the workers of sub-conductors) are listed under their conductor, indented, each with its dot. The conductor's dot is the worst of its own and its workers', and its row says how many are working, waiting or failed. A conductor between turns that is still looping over its workers counts as working, and a ledger item waiting on you turns it amber.
+- **Credits today** line in the menu, from `GET /api/usage/kiro`.
+- **More gateway notes reach the desktop.** Default-priority notes (for example from agents or skills) now show too, with the buttons the note carries (such as "Review update") that open the linked dashboard page. Passive notes, silenced notes and per-turn "done" notes stay in the dashboard's bell.
+### Changed
+- The gateway's own approval note is no longer shown; the slot-based notification replaces it.
 
 ## [0.1.7]
 

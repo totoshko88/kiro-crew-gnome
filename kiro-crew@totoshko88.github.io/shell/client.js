@@ -121,6 +121,9 @@ export class GatewayClient {
         return this._json('GET', `/api/sessions?limit=${limit}${preview ? '&preview=1' : ''}`);
     }
 
+    fetchUsage() {
+        return this._json('GET', '/api/usage/kiro');
+    }
     fetchUpdateCheck() {
         return this._json('GET', '/api/update/check');
     }

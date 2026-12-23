@@ -66,6 +66,9 @@
     margin-left: 12px;
 }
 
+.kiro-crew-unread {
+    font-weight: bold;
+}
 .kiro-crew-header {
     font-weight: bold;
 }

@@ -15,14 +15,18 @@ export class Notifier {
         this._sourceDestroyId = 0;
     }
 
-    /** @param {?Function} onActivated called when the user clicks the notification */
-    notify(title, body, onActivated = null) {
+    /**
+     * @param {?Function} onActivated called when the user clicks the notification
+     * @param {Array<{label: string, callback: Function}>} actions buttons under the text
+     */
+    notify(title, body, onActivated = null, actions = []) {
         const source = this._ensureSource();
         const notification = HAS_MODERN_MESSAGE_TRAY
             ? new MessageTray.Notification({source, title, body})
             : new MessageTray.Notification(source, title, body);
         // The notification and its handler go with the source in destroy().
         if (onActivated) notification.connect('activated', () => onActivated());
+        for (const {label, callback} of actions) notification.addAction(label, callback);
         if (HAS_MODERN_MESSAGE_TRAY) source.addNotification(notification);
         else source.showNotification(notification);
     }
