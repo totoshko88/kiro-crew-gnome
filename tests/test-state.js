@@ -15,7 +15,16 @@ const {
     slotName,
     slotRecency,
     activeSessionCount,
-    menuRows
+    menuRows,
+    approvalInfo,
+    slotMuted,
+    slotElapsedMs,
+    formatElapsed,
+    slotUnread,
+    creditsToday,
+    noteReachesDesktop,
+    noteActions,
+    descendants
 } = await import(stateUrl);
 
 let fail = 0;
@@ -214,5 +223,107 @@ eq(slotName('plain-name'), 'plain-name', 'slotName passthrough no prefix');
 eq(slotName(''), '', 'slotName empty');
 eq(slotName(null), '', 'slotName null safe');
 
+// Approval details, elapsed time, unread, sign-in hint and credits.
+eq(approvalInfo({running: true}), null, 'approvalInfo null without a pending approval');
+const ai = approvalInfo({
+    key: 'k',
+    pending_approval: true,
+    pending_approval_info: {
+        request_id: 'r1',
+        tool: ' rm -rf x ',
+        soft_confirm: 'y',
+        soft_confirm_why: 'bucket'
+    }
+});
+eq(ai.id, 'r1', 'approvalInfo id');
+eq(ai.tool, 'rm -rf x', 'approvalInfo trims the tool');
+eq(ai.irreversible, true, 'approvalInfo irreversible');
+eq(
+    approvalInfo({key: 'k', turn_gen: 'g', pending_approval: true}).id,
+    'k:g',
+    'approvalInfo falls back to key:turn'
+);
+eq(slotMuted({muted: true}), true, 'slotMuted');
+eq(slotMuted({}), false, 'slotMuted default');
+eq(slotElapsedMs({running: true, run_started_ts: 100}, 160000), 60000, 'elapsed of a working slot');
+eq(slotElapsedMs({running: false, run_started_ts: 100}, 160000), null, 'no elapsed when idle');
+eq(slotElapsedMs({running: true}, 160000), null, 'no elapsed without a stamp');
+eq(formatElapsed(45000), '45s', 'format seconds');
+eq(formatElapsed(180000), '3m', 'format minutes');
+eq(formatElapsed(3900000), '1h 05m', 'format hours');
+eq(slotUnread({unread_ts: 't'}), 'unread', 'unread');
+eq(slotUnread({unread_ts: 't', unread_failed: true}), 'failed', 'unread failed');
+eq(slotUnread({unread_ts: 't', running: true}), null, 'working slot is not unread');
+eq(slotUnread({unread_ts: null}), null, 'read');
+eq(slotHint({interrupted_by_sign_in: true}), 'sign-in', 'sign-in hint');
+eq(slotHint({interrupted_by_sign_in: true, pending_approval: true}), null, 'approval beats sign-in hint');
+eq(
+    creditsToday({local_day: 'd', sessions: {daily_history: [{date: 'd', credits: 1.5}]}}),
+    1.5,
+    'creditsToday'
+);
+eq(creditsToday({local_day: 'd', sessions: {daily_history: []}}), null, 'creditsToday missing day');
+eq(creditsToday(null), null, 'creditsToday null');
+const rows = menuRows([], [{key: 'a', running: true, run_started_ts: 0}], 120000);
+eq(rows[0].elapsed, '2m', 'menuRows elapsed');
+// Which gateway notes reach the desktop.
+eq(noteReachesDesktop({priority: 'critical', channel: 'system.resources'}), true, 'critical note shows');
+eq(
+    noteReachesDesktop({priority: 'critical', channel: 'system.approval'}),
+    false,
+    'approval note is left to slots'
+);
+eq(noteReachesDesktop({priority: 'critical', silenced: true}), false, 'silenced note stays quiet');
+eq(noteReachesDesktop({priority: 'default', channel: 'system.agent'}), true, 'default note shows');
+eq(noteReachesDesktop({priority: 'default', channel: 'system.turn'}), false, 'turn-done note stays quiet');
+eq(
+    noteReachesDesktop({priority: 'passive', channel: 'system.apps'}),
+    false,
+    'passive note stays in the bell'
+);
+eq(noteReachesDesktop(null), false, 'null note');
+eq(noteActions({actions: [{id: 'r', label: 'Review', url: '/apps/x'}]})[0].path, '/apps/x', 'action path');
+eq(
+    noteActions({
+        actions: [
+            {label: 'Bad', url: 'https://evil'},
+            {label: '', url: '/a'}
+        ]
+    }).length,
+    0,
+    'bad actions dropped'
+);
+eq(noteActions({}).length, 0, 'no actions');
+// Conductor mode: workers roll up into their conductor's row.
+const root = {key: 'chat-1', title: 'Root', crew_mode_root: true};
+const w1 = {key: 'chat-2', title: 'W1', parent: {key: 'chat-1', slot: 'chat-1'}, running: true};
+const w2 = {key: 'chat-3', title: 'W2', created_by: 'chat-1', lineage_minted: true, pending_approval: true};
+const w3 = {key: 'chat-4', title: 'W3', parent: {key: 'chat-1'}};
+const sub = {key: 'chat-5', title: 'Sub', parent: {key: 'chat-2'}, running: true};
+eq(descendants(root, [root, w1, w2, w3, sub]).length, 4, 'descendants include nested workers');
+eq(descendants(root, [root, w1, w2, w3, sub]).find(d => d.slot === sub).depth, 2, 'sub-worker depth');
+eq(descendants(w1, [w1, {key: 'chat-1', parent: {key: 'chat-2'}}]).length, 1, 'descendants of w1');
+const crow = menuRows([{key: 'chat-1', title: 'Root'}, {key: 'chat-4'}], [root, w1, w2, w3, sub]);
+eq(
+    crow.map(r => r.key).join(','),
+    'chat-1,chat-2,chat-5,chat-3,chat-4',
+    'active workers nest under the conductor'
+);
+eq(crow[0].state, STATE.ATTENTION, 'conductor shows its worst worker');
+eq(crow[0].workers.attention, 1, 'workers attention count');
+eq(crow[0].workers.busy, 2, 'workers busy count');
+eq(crow[0].workers.total, 4, 'workers total');
+eq(crow[1].depth, 1, 'worker depth 1');
+eq(crow[2].depth, 2, 'sub-worker depth 2');
+eq(crow[4].depth, 0, 'idle worker stays listed on its own');
+eq(
+    slotState({crew_work: {conductor_looping: true}}),
+    STATE.BUSY,
+    'a looping conductor between turns is busy'
+);
+eq(slotState({crew_work: {person: 1}}), STATE.ATTENTION, 'a ledger item waiting on you is attention');
+eq(slotState({crew_work: {person: 0, conductor_looping: false}}), STATE.IDLE, 'quiet crew_work is idle');
+const loop = {key: 'a', parent: {key: 'b'}};
+eq(descendants({key: 'b'}, [loop, {key: 'b', parent: {key: 'a'}}]).length, 1, 'parent cycle terminates');
 print(fail === 0 ? 'ALL PASS' : `${fail} FAILED`);
 if (fail > 0) imports.system.exit(1);

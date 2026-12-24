@@ -104,7 +104,7 @@ The icon color is the single most important thing. It's the *worst* thing happen
 |-------|-------|---------------|------------|
 | ⚪ grey | idle | Gateway is up, nothing is running | Nothing |
 | 🟣 purple | busy | At least one agent is working | Wait, or peek |
-| 🟡 amber | attention | A session is blocked on you: an agent asked a question or wants a tool approval, or an MCP server waits for you to sign in (the menu row says *MCP sign-in needed*). Reply suggestions after a finished turn don't count | Click — it needs you |
+| 🟡 amber | attention | A session is blocked on you: an agent asked a question or wants a tool approval, or an MCP server waits for you to sign in (the menu row says *MCP sign-in needed*), or a conductor has a worker's item waiting on you. Reply suggestions after a finished turn don't count | Click — it needs you |
 | 🔴 red | problem | A critical alert, an MCP server that failed to start in a session, or the gateway is unreachable | Click / investigate |
 | 🔴 dim red | auth | Your token expired | Reopen the dashboard, refetch a token |
 | 💤 faded, eyes closed | stopped | You stopped the gateway (or it is stopping / starting) | Menu → **Start gateway** when you need it |
@@ -114,7 +114,25 @@ Priority order (highest wins): **stopped → auth → problem → attention → 
 "Working" counts every way a session can be busy, the same way the dashboard
 sidebar does: the agent's own turn, a staged plan, background subagents, or
 queued prompts. So a session that handed work to subagents stays purple even
-while its main agent waits for them.
+while its main agent waits for them. A conductor (Conductor mode) that is
+still looping over its workers between turns counts as working too.
+
+### Notifications
+
+The extension raises a desktop notification for:
+
+- **A new tool approval.** It names the session and shows the command the agent
+  wants to run. A cloud command the gateway holds as irreversible says so in
+  the title. Chats you muted in the dashboard stay quiet, and an approval that
+  was already pending when the extension connected is not announced.
+- **Critical notes** from the gateway (these also turn the ghost red).
+- **Default-priority notes** (for example from agents or skills). If a note
+  carries buttons, such as *Review update*, they appear under the text and
+  open the linked dashboard page. Per-turn "done" notes, passive notes
+  (app updates, monitor) and silenced notes stay in the dashboard's bell.
+
+Clicking a notification, or one of its buttons, opens the page it links to and
+marks it read in the dashboard.
 
 The ghost also moves a little when its state changes: it floats when work
 starts, hops when an agent needs you, gives a small hop when work finishes,
@@ -141,6 +159,17 @@ Right-click (secondary button) opens the menu:
   Click any one to open it in the browser. The dots follow the same rule as
   the ghost, so the ghost's color is always the worst dot you see. An active
   session that isn't among the recent ones is pinned to the top.
+  Beside the dot a row may show: how long a working session has run (*3m*),
+  *Failed* when its newest unread turn ended in an error, *MCP sign-in needed*,
+  or *Kiro sign-in needed* when a turn was cut short because your Kiro sign-in
+  lapsed. A session with unread replies is bold.
+- **Conductor mode** — a conductor's workers (and the workers of its
+  sub-conductors) that are working or waiting on you are listed under it,
+  indented, each with its own dot. The conductor's dot is the worst of its own
+  and its workers', and its row says how many are working, waiting or failed
+  (*1 waiting, 3 working*). Idle workers stay in the normal list.
+- **Credits today** — under the sessions, the credits you have spent today
+  (from the gateway's usage figures).
 - **Open dashboard** — the dashboard home.
 - **Gateway logs** — the dashboard's live log viewer.
 - **Profile** — switch between your gateway profiles (see
